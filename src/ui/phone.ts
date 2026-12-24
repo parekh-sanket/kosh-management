@@ -1,6 +1,6 @@
 import { follow } from '../core/filter.ts'
 import { sameDay } from '../core/dates.ts'
-import { closeLayer, closePanel, demo, filter, firstPerson, layers, panel, question, root, settings, space, store } from './app.ts'
+import { closeLayer, closePanel, demo, entry, filter, firstPerson, layers, panel, question, root, settings, space, store } from './app.ts'
 import { safeTop } from './overlays.tsx'
 import { isDark } from './theme.ts'
 
@@ -56,6 +56,22 @@ export function startPhone() {
   // Asks the phone to never clean this up by itself.
   void navigator.storage?.persist?.().catch(() => false)
   // Keeps the app itself on the phone, so it opens without internet.
-  if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(e => store.log('problem', `Offline copy: ${e}`))
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) void keepNew().catch(e => store.log('problem', `Offline copy: ${e}`))
   if (demo !== null) document.title = 'Kosh Management (demo)'
+}
+
+/** Looks for a new version when the app opens and when you come back to it. It is fetched in the background, and
+    takes over when you leave the app, never while you are doing something. Your expenses are not part of it. */
+async function keepNew() {
+  const worker = navigator.serviceWorker, had = !!worker.controller, app = await worker.register('./sw.js')
+  let asked = Date.now(), ready = false
+  const change = async () => {
+    if (!ready || !document.hidden || entry.value || layers.value.length || question.value) return
+    await store.settled(); await store.backUp()
+    if (document.hidden) { store.log('update', 'A new version of the app'); location.reload() }
+  }
+  worker.addEventListener('controllerchange', () => { ready = had; void change() })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) void change(); else if (Date.now() - asked > 60_000) { asked = Date.now(); app.update().catch(() => { /* No internet. */ }) }
+  })
 }

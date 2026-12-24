@@ -120,6 +120,10 @@ Your expenses are on your phone. **Deleting the app deletes them**, so do one of
 
 ## Common questions
 
+**Do I have to add it to the Home Screen again after an update?** No. A new version is fetched by itself while you are online, and is there the next time you open the app. Your expenses stay as they are.
+
+**I deleted the app. Are my expenses gone?** Not if you had signed in. Open the app, tap **Used Kosh before?** on Home, and sign in with the same Google account.
+
 **Does it read my SMS or bank account?** No. You add every expense yourself.
 
 **Who can see my expenses?** Without signing in, only this phone has them. With the copy online, other people who use the app cannot see yours. The owner of the Firebase project behind the app could open the online copy.

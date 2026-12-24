@@ -19,7 +19,7 @@
 - A change shows at once and is stored straight after. If storing fails, the app shows what is really there and says so.
 - There is a copy of everything for each of the last 7 days the app was used.
 - Amounts are whole numbers of paise, so nothing is lost to rounding.
-- A service worker, made by `vite.config.ts`, keeps the app itself on the phone, so it opens without internet.
+- A service worker, made by `vite.config.ts`, keeps the app itself on the phone, so it opens without internet. A new version is fetched in the background and takes over when you leave the app, never while you are adding something.
 
 ## The copy online
 
@@ -60,5 +60,6 @@ Did you find a security problem? Please do not put the details in a public issue
 | `SEEDS=400 npm test` | The same, with hundreds of random changes on several phones |
 | `npm run screens` | The real app with real touches |
 | `node tests/screens/account.ts` | Signing in and syncing, against a pretend server |
+| `node tests/screens/return.ts` | Everything on the phone is lost, and comes back |
 
 `tests/parity.sh` compares every number with the original iPhone app in Swift, which is not in this repository. Without it those two tests are skipped.

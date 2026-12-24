@@ -4,15 +4,17 @@ import { newFilter } from '../core/filter.ts'
 import { cardBudget, comparison, overallBudget, spentOf } from '../core/insights.ts'
 import { hexOf, periodTitle, type Category } from '../core/model.ts'
 import { money, shortMoney, whole } from '../core/money.ts'
-import { add, cardsPerRow, homeTops, originOf, present, screen, settings, show, showExpenses, someone, store, suggestedCounts, type Origin } from '../ui/app.ts'
+import { account } from '../online/account.ts'
+import { add, cardsPerRow, demo, homeTops, originOf, present, screen, settings, show, showExpenses, someone, store, suggestedCounts, type Origin } from '../ui/app.ts'
 import { PersonPicker } from '../ui/dropdown.tsx'
 import { CardBudgetNote, Pour } from '../ui/liquid.tsx'
 import { useHold } from '../ui/motion.ts'
 import { useReorder } from '../ui/move.tsx'
-import { Amount, AppIcon, Button, CategoryIcon, cx, fit, Glow, hexOfChoice, Pill, Segments, SheetBar, Sign } from '../ui/parts.tsx'
+import { Amount, AppIcon, Button, CategoryIcon, cx, fit, Glow, hexOfChoice, IconTile, Pill, Segments, SheetBar, Sign } from '../ui/parts.tsx'
 import { colour, ink, see, surface } from '../ui/theme.ts'
 import { TopBar } from '../ui/topbar.tsx'
 import { AddCategory, CategoryEditor } from './category.tsx'
+import { Settings } from './settings.tsx'
 
 // MARK: The top: the whole month, what is left, and today
 
@@ -97,6 +99,11 @@ export function HomeTop({ person, open }: { person: string; open: (part: Part) =
   const now = Date.now(), m = homeMoney(person, now), first = useRef(store.revision.value), style = settings.homeTop.value, Look = { Ball, Glasses, Line: LineTop }[style]
   return <Look money={m} name={monthName(now)} person={person} now={now} color={m.over ? 'var(--over)' : colour(hexOfChoice(person))} stir={store.revision.value - first.current} pour={person} open={open} />
 }
+
+/** Only on a phone with nothing on it yet: a new one, or after the app was deleted. */
+const Welcome = () => <Button class="glass card row" style={{ gap: 12, minHeight: 64, padding: '0 18px 0 14px', flex: 'none' }} onClick={() => present(close => <Settings close={close} page="account" />)}>
+  <IconTile name="restore" hex={0xA9CFFF} /><span class="col grow" style={{ gap: 1 }}><span class="b one">Used Kosh before?</span><span class="small m one">Sign in to get your expenses back</span></span><span class="m"><Sign name="right" size={12} weight={1.7} /></span>
+</Button>
 
 // MARK: Cards
 
@@ -202,6 +209,7 @@ export function Home() {
       <div style={{ flex: 'none' }} {...held}>
         <HomeTop person={person} open={part => { if (part === 'month') screen.value = 'Overview'; else if (part === 'left') screen.value = 'Budgets'; else showExpenses(newFilter({ when: 'day', person })) }} />
       </div>
+      {!store.table.size && demo === null && account.value === undefined && <Welcome />}
       {suggested.length > 0 && <Suggested person={person} categories={suggested} open={open} onHold={hold} />}
       <Tiles key={person} person={person} cards={store.categoriesFor(person).filter(c => !ids.has(c.id))} open={open} onHold={hold} />
     </div>
