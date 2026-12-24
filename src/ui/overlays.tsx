@@ -1,0 +1,129 @@
+import { signal } from '@preact/signals'
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
+import { Kind } from '../core/insights.ts'
+import { money, whole } from '../core/money.ts'
+import { shortened } from '../core/model.ts'
+import { undoMessage } from '../core/store.ts'
+import { closeLayer, closePanel, edit, entry, layers, panel, question, root, screen, show, store, twice, type Layer, type Panel } from './app.ts'
+import { budgetTitle } from './liquid.tsx'
+import { BudgetPicture, Button, CategoryIcon, cx } from './parts.tsx'
+
+// Everything that lies over a page: pop-ups, the open drop-down, questions, and what was just saved.
+
+// MARK: Pop-ups
+
+function Sheet({ layer, first }: { layer: Layer; first: boolean }) {
+  const sheet = useRef<HTMLDivElement>(null), close = () => closeLayer(layer.id)
+  useEffect(() => {
+    // Pull it down to close it, from anywhere that is not scrolled itself.
+    const el = sheet.current!
+    let y = 0, x = 0, at = 0, state = 0
+    const start = (e: TouchEvent) => { const t = e.touches[0]!; y = t.clientY; x = t.clientX; at = e.timeStamp; state = e.touches.length === 1 && !(e.target as Element).closest('input, .place') ? 1 : 0 }
+    const move = (e: TouchEvent) => {
+      if (!state) return
+      const dy = e.touches[0]!.clientY - y, dx = e.touches[0]!.clientX - x
+      if (state === 1) {
+        if (Math.hypot(dx, dy) < 8) return
+        const scroll = (e.target as Element).closest('.scroll')
+        if (dy < Math.abs(dx) * 1.3 || scroll && scroll.scrollTop > 0) { state = 0; return }
+        state = 2; el.style.animation = 'none'; el.style.transition = 'none'
+      }
+      e.preventDefault()
+      el.style.transform = `translateY(${Math.max(dy, 0)}px)`
+    }
+    const end = (e: TouchEvent) => {
+      if (state !== 2) return
+      state = 0
+      const dy = e.changedTouches[0]!.clientY - y
+      el.style.animation = ''
+      if (dy > 130 || dy > 40 && dy / Math.max(e.timeStamp - at, 1) > .6) close()
+      else { el.style.animation = 'none'; el.style.transition = 'transform calc(.28s * var(--span)) var(--smooth)'; el.style.transform = '' }
+    }
+    el.addEventListener('touchstart', start, { passive: true }); el.addEventListener('touchmove', move, { passive: false }); el.addEventListener('touchend', end); el.addEventListener('touchcancel', end)
+    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end) }
+  }, [])
+  useLayoutEffect(() => { if (layer.closing) sheet.current!.style.animation = '' }, [layer.closing])
+  return <div class={cx('fill', layer.closing && 'closing')} style={{ zIndex: 20 }}>
+    {/* The page is dimmed once, however many pop-ups are open. */}
+    <div class="shade" style={first ? {} : { background: 'none' }} onClick={close} />
+    <div ref={sheet} class={cx('sheet', layer.small && 'small-sheet')} role="dialog" aria-modal="true">{layer.draw(close)}</div>
+  </div>
+}
+export const Sheets = () => <>{layers.value.map((l, i) => <Sheet key={l.id} layer={l} first={!i} />)}</>
+
+// MARK: The open drop-down
+
+/** Next to the button it came from, and never off the screen. */
+function OpenPanel({ panel: p }: { panel: Panel }) {
+  const list = useRef<HTMLDivElement>(null), size = { width: root().offsetWidth, height: root().offsetHeight }, b = p.box
+  // Opens towards the side with more room.
+  const below = b.y + b.height / 2 < size.height / 2, right = b.x + b.width > size.width * .75, room = below ? size.height - b.y - b.height : b.y
+  const width = Math.min(p.width + 16, size.width - 24), middle = Math.abs(b.x + b.width / 2 - size.width / 2) < 24, x = middle ? b.x + b.width / 2 - width / 2 : right ? b.x + b.width - width : b.x
+  useLayoutEffect(() => {
+    // A long list scrolls, starting at the chosen one. It fades out where there is more.
+    const el = list.current!
+    if (el.scrollHeight <= el.clientHeight + 1) return
+    el.classList.add('more')
+    const on = el.querySelector<HTMLElement>('[aria-pressed=true]')
+    if (on) el.scrollTop = on.offsetTop - (el.clientHeight - on.offsetHeight) / 2
+  }, [])
+  return <div class="fill" style={{ zIndex: 60 }}>
+    <div style={{ position: 'absolute', inset: 0, background: 'var(--shade)', animation: 'in calc(.2s * var(--pace))' }} onClick={closePanel} />
+    {/* The second half of a double tap lands here, on top of the button. */}
+    <button type="button" aria-hidden="true" tabIndex={-1} style={{ position: 'absolute', left: b.x, top: b.y, width: b.width, height: b.height }} onClick={() => { closePanel(); if (performance.now() - p.opened < twice) p.twice?.() }} />
+    <div class="menu card glass" style={{ background: 'var(--panel)', left: Math.min(Math.max(x, 12), Math.max(12, size.width - width - 12)), width, ...(below ? { top: b.y + b.height + 8 } : { bottom: size.height - b.y + 8 }), maxHeight: Math.min(400, Math.max(120, room - 24)), transformOrigin: `${middle ? 50 : right ? 100 : 0}% ${below ? 0 : 100}%` }} role="dialog">
+      <div ref={list} class="scroll" style={{ position: 'relative' }}>{p.draw(closePanel)}</div>
+    </div>
+  </div>
+}
+export const OpenDropdown = () => panel.value ? <OpenPanel key={panel.value.opened} panel={panel.value} /> : null
+
+// MARK: Questions
+
+export function Ask() {
+  const q = question.value
+  if (!q) return null
+  const answer = (run?: () => void) => { question.value = undefined; run?.() }
+  return <div class="fill" style={{ zIndex: 70 }}>
+    <div class="shade" style={{ animationDuration: 'calc(.15s * var(--pace))', background: 'rgb(0 0 0 / .35)' }} />
+    <div class="ask glass" role="alertdialog" aria-label={q.title}>
+      <div class="col" style={{ gap: 6, padding: '0 8px 18px', overflowWrap: 'anywhere' }}><span class="heading b">{q.title}</span>{q.text && <span class="m" style={{ lineHeight: 1.3 }}>{q.text}</span>}</div>
+      <div class={q.buttons.length === 2 ? 'grid2' : 'col'} style={{ gap: 8 }}>
+        {q.buttons.map(b => <Button key={b.name} class={cx('pill b', b.red && 'red')} style={{ minHeight: 48, padding: '6px 14px', background: 'color-mix(in srgb, var(--ink) 10%, transparent)' }} onClick={() => answer(b.run)}><span class="center">{b.name}</span></Button>)}
+      </div>
+    </div>
+  </div>
+}
+
+// MARK: What just happened
+
+/** How much of the top of the screen the clock and camera take. */
+export const safeTop = signal(0)
+/** Grows out of the camera area: what was saved, small Edit and Undo buttons, and a warning when that took a budget to its limit. */
+export function IslandNotice() {
+  const undo = store.undo.value, warn = store.notice.value, on = !!undo || !!warn, island = safeTop.value >= 51, since = useRef(0), last = useRef({ undo, warn }), y = useRef(0)
+  // Keeps its words while it closes.
+  if (on) last.current = { undo, warn }
+  const clear = () => { store.undo.value = undefined; store.notice.value = undefined }
+  useEffect(() => { if (!on) return; since.current = performance.now(); const t = setTimeout(clear, warn ? 6000 : 4000); return () => clearTimeout(t) }, [undo, warn])
+  // On the next expense it would lie over that page's buttons, and Undo over the person.
+  useEffect(() => entry.subscribe(e => { if (e) clear() }), [])
+  const said = last.current, e = said.undo?.expense, w = said.warn, head = island ? 34 : 6
+  // A tap meant for what was here a moment ago does nothing.
+  const small = (name: string, run: () => void, label = name) => <Button label={label} style={{ height: 44 }} onClick={() => { if (performance.now() - since.current > 500) run() }}><span class="pill small b" style={{ height: 34, padding: '0 12px', background: 'rgb(255 255 255 / .18)' }}>{name}</span></Button>
+  const title = said.undo ? undoMessage(said.undo) : w ? `${budgetTitle(w.categoryID, w.person)} budget` : ''
+  const detail = w ? `${said.undo ? `${budgetTitle(w.categoryID, w.person)}: ` : ''}${whole(w.paise)} ${w.kind === Kind.over ? 'over' : 'left'}` : e ? `${shortened(store.name('categories', e.categoryID), 16)}, ${store.name('people', e.person)}` : ''
+  return <div class={on ? 'island on' : 'island'} role="status" aria-hidden={!on} style={{ top: island ? 11 : safeTop.value + 4, height: on ? head + 66 : 37 }}
+    onPointerDown={e => { y.current = e.clientY }} onPointerUp={e => { if (e.clientY - y.current < -8) clear() }}>
+    <div class="row" style={{ position: 'absolute', top: head, left: '50%', width: Math.min(361, root()?.offsetWidth - 24 || 361), translate: '-50% 0', height: 60, gap: 11, padding: '0 14px 0 16px' }}>
+      <button type="button" class="row grow" style={{ gap: 11 }} onClick={() => { if (!w || !on) return; show(w.person); screen.value = 'Budgets'; clear() }}>
+        {e ? <CategoryIcon category={store.category(e.categoryID)} size={36} /> : w && <BudgetPicture categoryID={w.categoryID} person={w.person} size={36} />}
+        <span class="col grow" style={{ gap: 1 }}><span class="b one">{title}</span><span class="small one" style={{ color: !w ? 'rgb(255 255 255 / .65)' : w.kind === Kind.over ? '#ff9ca8' : '#ffd98a' }}>{detail}</span></span>
+      </button>
+      {said.undo && <span class="row" style={{ gap: 6 }}>
+        {/* Something deleted has to come back before it can be changed. */}
+        {said.undo.kind !== 'deleted' && small('Edit', () => { clear(); edit(e!) })}{small('Undo', () => store.performUndo(), `Undo, ${title}`)}</span>}
+    </div>
+  </div>
+}
+export { money }

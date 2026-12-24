@@ -1,0 +1,5 @@
+/** Which Firebase project keeps the copies. These are not secrets: the rules in firestore.rules decide who can read what. */
+export const firebase = {
+  apiKey: 'AIzaSyAwYvwlE_-WJwuonBVZpvohxXBcfzUQV3g', authDomain: 'kosh-management.firebaseapp.com', projectId: 'kosh-management',
+  storageBucket: 'kosh-management.firebasestorage.app', messagingSenderId: '477872910601', appId: '1:477872910601:web:10576027921d9c9d20a3d8',
+}

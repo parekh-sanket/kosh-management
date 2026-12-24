@@ -1,0 +1,24 @@
+{
+  "name": "expenses-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5180",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5181",
+    "check": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "screens": "node tests/screens/money.ts & node tests/screens/lists.ts & node tests/screens/pages.ts; wait"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.12.0",
+    "firebase": "^13.5.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

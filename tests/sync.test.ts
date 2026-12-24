@@ -1,0 +1,129 @@
+import assert from 'node:assert'
+import { test } from 'node:test'
+import { backupText, readBackup } from '../src/core/backup.ts'
+import { MemoryDisk } from '../src/core/disk.ts'
+import { newID, type Expense } from '../src/core/model.ts'
+import { Store } from '../src/core/store.ts'
+import { MemoryCloud, newState, sync, waiting, type SyncState } from '../src/core/sync.ts'
+
+const tick = () => new Promise(ok => setTimeout(ok, 2))
+interface Phone { store: Store; disk: MemoryDisk; state: SyncState; sync: () => Promise<void> }
+async function phone(cloud: MemoryCloud): Promise<Phone> {
+  const disk = new MemoryDisk(), store = new Store(disk); await store.load()
+  // The state goes through text, as on the real phone, so nothing lives only in memory.
+  const p: Phone = { store, disk, state: newState('u', 'u@example.com'), sync: async () => { const state = structuredClone(p.state); try { await sync(store, cloud, state, async () => { p.state = structuredClone(state) }) } finally { await store.settled() }; await tick() } }
+  return p
+}
+const spend = (s: Store, rupees: number, more: Partial<Expense> = {}): Expense => ({ id: newID(), paise: rupees * 100, categoryID: s.categoriesFor('me')[0]!.id, person: 'me', payment: 'upi', date: Date.now(), note: '', ...more })
+const cat = (s: Store, name: string) => s.data.categories.find(c => c.name === name)!
+/** Everything both phones show, without the order of budgets. */
+const shown = (s: Store) => { const sorted = <T extends { id: string }>(a: readonly T[]) => [...a].sort((x, y) => x.id < y.id ? -1 : 1); return JSON.parse(JSON.stringify({ people: s.data.people, payments: s.data.payments, categories: s.data.categories, orders: Object.entries(s.data.orders).sort(), budgets: sorted(s.data.budgets), rows: sorted(s.table.all) })) }
+async function equal(...all: Phone[]) {
+  for (const p of all) {
+    assert.deepStrictEqual(shown(p.store), shown(all[0]!.store))
+    const { items, orders } = waiting(p.store, p.state); assert.deepStrictEqual([items, orders], [[], []])
+    // What is stored is what is shown, and everything points at something that exists.
+    const again = new Store(Object.assign(new MemoryDisk(), { saved: structuredClone(p.disk.saved) })); await again.load(); assert.deepStrictEqual(shown(again), shown(p.store))
+    for (const r of p.store.table.all) assert(p.store.item('categories', r.categoryID) && p.store.item('people', r.person) && p.store.item('payments', r.payment))
+    assert(p.store.active('people').length && p.store.active('payments').length && p.store.active('categories').length)
+  }
+}
+
+test('a new phone gets everything, and changes go both ways', async () => {
+  const cloud = new MemoryCloud(), a = await phone(cloud)
+  const e = spend(a.store, 250, { note: 'Chai' }), f = spend(a.store, 90); a.store.save(e); a.store.save(f)
+  a.store.saveBudget({ id: newID(), paise: 500000, period: 1, person: 'me' }); a.store.arrange('me', [...a.store.categoriesFor('me')].reverse()); a.store.removeItem('categories', cat(a.store, 'Fun'))
+  await a.sync()
+  const b = await phone(cloud); await b.sync(); await equal(a, b)
+  assert(!cat(b.store, 'Fun')); assert.equal(b.store.data.categories.length, 9)
+  await tick(); b.store.delete(b.store.table.get(f.id)!); b.store.save({ ...e, paise: 30000 }); await b.sync(); await a.sync(); await equal(a, b)
+  assert.equal(a.store.spentOn({}), 30000)
+  a.store.undo.value = { kind: 'deleted', expense: f }; a.store.performUndo(); await a.sync(); await b.sync(); await equal(a, b); assert.equal(b.store.spentOn({}), 39000)
+})
+test('nothing new costs almost nothing', async () => {
+  const cloud = new MemoryCloud(), a = await phone(cloud); a.store.save(spend(a.store, 1)); await a.sync(); await a.sync()
+  const { reads, writes } = cloud; await a.sync(); assert.equal(cloud.writes, writes); assert(cloud.reads - reads <= 1)
+  a.store.save(spend(a.store, 2)); await a.sync(); assert.equal(cloud.writes, writes + 1)
+})
+test('both changed the same one without internet: the newest stays', async () => {
+  const cloud = new MemoryCloud(), a = await phone(cloud), e = spend(a.store, 100); a.store.save(e); await a.sync()
+  const b = await phone(cloud); await b.sync()
+  a.store.save({ ...e, paise: 11100 }); await tick(); b.store.save({ ...e, paise: 22200 })
+  await b.sync(); await a.sync(); await b.sync(); await equal(a, b); assert.equal(a.store.spentOn({}), 22200)
+  // The older change arrives last, and still loses.
+  a.store.save({ ...e, paise: 33300 }); await tick(); b.store.save({ ...e, paise: 44400 })
+  await a.sync(); await b.sync(); await a.sync(); await equal(a, b); assert.equal(a.store.spentOn({}), 44400)
+  // Deleted on one, changed later on the other.
+  a.store.delete(e); await tick(); b.store.save({ ...e, paise: 55500 }); await a.sync(); await b.sync(); await a.sync(); await equal(a, b); assert.equal(a.store.spentOn({}), 55500)
+  b.store.save({ ...e, paise: 1 }); await tick(); a.store.delete(e); await b.sync(); await a.sync(); await b.sync(); await equal(a, b); assert.equal(a.store.spentOn({}), 0)
+})
+test('a category deleted on one phone and used on the other keeps its name', async () => {
+  const cloud = new MemoryCloud(), a = await phone(cloud); a.store.save(spend(a.store, 5)); await a.sync(); const b = await phone(cloud); await b.sync()
+  a.store.removeItem('categories', cat(a.store, 'Bills')); const bills = cat(b.store, 'Bills'); b.store.save(spend(b.store, 900, { categoryID: bills.id }))
+  await a.sync(); await b.sync(); await a.sync(); await b.sync(); await equal(a, b); assert.equal(a.store.name('categories', bills.id), 'Bills')
+  a.store.removeItem('categories', cat(a.store, 'Fuel')); const fuel = cat(b.store, 'Fuel'); b.store.save(spend(b.store, 70, { categoryID: fuel.id }))
+  await b.sync(); await a.sync(); await b.sync(); await a.sync(); await equal(a, b); assert.equal(a.store.name('categories', fuel.id), 'Fuel')
+})
+test('two phones that were both used before signing in become one', async () => {
+  const cloud = new MemoryCloud(), a = await phone(cloud), b = await phone(cloud)
+  a.store.save(spend(a.store, 100, { categoryID: cat(a.store, 'Food').id })); b.store.save(spend(b.store, 200, { categoryID: cat(b.store, 'Food').id })); b.store.saveItem('categories', { id: newID(), name: 'Gym', icon: 'bag', archived: false, people: [] })
+  await a.sync(); await b.sync(); await a.sync(); await equal(a, b)
+  assert.equal(a.store.data.categories.length, 11); assert.equal(a.store.spentOn({ categoryID: cat(a.store, 'Food').id }), 30000)
+})
+test('settings follow to another phone', async () => {
+  const cloud = new MemoryCloud(), a = await phone(cloud), b = await phone(cloud), look = (text: string) => { const has: Record<string, string> = { perRow: text, notes: '5' }; return { has, read: () => ({ ...has }), write: (n: string, t: string) => { has[n] = t } } }, one = look('4'), two = look('2')
+  const go = async (p: Phone, l: ReturnType<typeof look>) => sync(p.store, cloud, p.state, async () => {}, l)
+  await go(a, one); await go(b, two); assert.equal(two.has.perRow, '4')
+  two.has.perRow = '3'; await go(b, two); await go(a, one); assert.equal(one.has.perRow, '3')
+  // Both changed something else.
+  one.has.perRow = '2'; two.has.notes = '8'; await go(a, one); await go(b, two); await go(a, one); assert.deepStrictEqual(one.has, two.has); assert.deepStrictEqual(one.has, { perRow: '2', notes: '8' })
+})
+test('internet lost halfway goes on from there', async () => {
+  const cloud = new MemoryCloud(), a = await phone(cloud), saved = readBackup(backupText(a.store))
+  for (let i = 0; i < 1500; i++) saved.rows.push({ ...spend(a.store, i + 1), made: 5, changed: 5, date: Date.now() - i * 4e6 })
+  await a.store.restore(saved); cloud.left = 5; await assert.rejects(a.sync())
+  const sent = cloud.writes; assert(sent > 400 && sent < 1500); cloud.left = Infinity; await a.sync(); assert(cloud.writes < 1700)
+  const b = await phone(cloud); cloud.left = 2; await assert.rejects(b.sync()); assert.equal(b.store.table.size, 0); cloud.left = Infinity; await b.sync(); await equal(a, b); assert.equal(b.store.table.size, 1500)
+})
+test('a backup that is restored replaces the copy online too', async () => {
+  const cloud = new MemoryCloud(), a = await phone(cloud), e = spend(a.store, 100); a.store.save(e); await a.sync(); const file = backupText(a.store); await tick()
+  const late = spend(a.store, 999); a.store.save(late); a.store.save({ ...e, paise: 500 }); await a.sync(); const b = await phone(cloud); await b.sync()
+  await a.store.restore(readBackup(file)); await a.sync(); await b.sync(); await equal(a, b); assert.equal(b.store.spentOn({}), 10000)
+})
+test('a phone that lost its data gets it back and deletes nothing online', async () => {
+  const cloud = new MemoryCloud(), a = await phone(cloud); for (let i = 1; i < 20; i++) a.store.save(spend(a.store, i)); await a.sync(); const was = a.store.spentOn({})
+  const b = await phone(cloud); b.state = a.state; await b.sync(); assert.equal(b.store.spentOn({}), was); await a.sync(); assert.equal(a.store.spentOn({}), was); await equal(a, b)
+  const c = await phone(cloud); await c.sync(); c.state = newState('u', ''); await c.sync(); await equal(a, c)
+})
+test('a change while it is copying is not lost', async () => {
+  const cloud = new MemoryCloud(), a = await phone(cloud), e = spend(a.store, 10); a.store.save(e)
+  const push = cloud.push.bind(cloud); let once = true
+  cloud.push = async docs => { if (once && docs.some(d => d.key.includes(e.id))) { once = false; await tick(); a.store.save({ ...e, paise: 7700 }) } return push(docs) }
+  await a.sync(); await a.sync(); const b = await phone(cloud); await b.sync(); await equal(a, b); assert.equal(b.store.spentOn({}), 7700)
+})
+test('three phones doing anything at any time end up the same', async () => {
+  for (let seed = 1; seed <= Number(process.env.SEEDS ?? 12); seed++) {
+    let n = seed * 7919; const random = (max: number) => (n = (n * 48271) % 2147483647) % max, one = <T>(all: readonly T[]) => all[random(all.length)]!
+    const cloud = new MemoryCloud(), all = [await phone(cloud), await phone(cloud), await phone(cloud)]
+    all[0]!.store.save(spend(all[0]!.store, 1)); await all[0]!.sync()
+    for (let i = 0; i < 160; i++) {
+      const p = one(all), s = p.store, rows = s.table.all, person = one(s.active('people')).id, own = s.categoriesFor(person)
+      switch (random(12)) {
+        case 0: case 1: case 2: if (own.length) s.save(spend(s, 1 + random(500), { person, categoryID: one(own).id, payment: one(s.active('payments')).id, date: Date.now() - random(90) * 864e5 })); break
+        case 3: if (rows.length) s.save({ ...one(rows), paise: 100 + random(9000) }); break
+        case 4: if (rows.length) s.delete(one(rows)); break
+        case 5: s.performUndo(); break
+        case 6: s.saveItem(one(['categories', 'people', 'payments'] as const), { id: newID(), name: 'N' + random(8), icon: 'bag', archived: false, people: [] } as never); break
+        case 7: { const kind = one(['categories', 'people', 'payments'] as const); s.removeItem(kind, one(s.active(kind))); break }
+        case 8: s.saveBudget({ id: newID(), paise: 100 + random(9999), period: 1, ...(random(2) ? { person } : {}), ...(random(2) && own.length ? { categoryID: one(own).id } : {}) }); break
+        case 9: if (s.data.budgets.length) s.deleteBudget(one(s.data.budgets)); break
+        case 10: s.arrange(person, [...own].sort(() => random(3) - 1)); break
+        case 11: s.reorder('categories', [...s.active('categories')].reverse())
+      }
+      s.problem.value = undefined
+      if (!random(4)) { if (!random(4)) cloud.left = 1 + random(3); await p.sync().catch(() => {}); cloud.left = Infinity }
+    }
+    for (let i = 0; i < 4; i++) for (const p of all) await p.sync()
+    await equal(...all).catch(e => { e.message = `seed ${seed}: ${e.message}`; throw e })
+  }
+})

@@ -1,0 +1,176 @@
+/* The look of the whole app: colours, sizes, corners and glass. Nothing else sets its own. */
+:root {
+  color-scheme: dark;
+  --background: light-dark(#f1f1f3, #060607);
+  --ink: light-dark(#101012, #f7f7f8);
+  --muted: light-dark(#5c5c64, #a4a4ac);
+  --over: light-dark(#cc2f2f, #ff7a7f);
+  --inner: light-dark(rgb(255 255 255 / .6), rgb(255 255 255 / .075));
+  --edge: light-dark(#fff, rgb(255 255 255 / .22));
+  --panel: light-dark(rgb(250 250 252 / .8), rgb(19 19 21 / .78));
+  --shade: light-dark(rgb(0 0 0 / .1), rgb(0 0 0 / .4));
+  /* Dark glass is a grey of its own: over something light it hardly gets lighter, like the glass of the iPhone. */
+  --glass: light-dark(rgb(240 240 243 / .55), rgb(56 56 58 / .36));
+  /* Glass that floats over what scrolls: it blurs what is behind it. */
+  --frost: light-dark(rgb(238 238 241 / .62), rgb(50 50 52 / .5));
+  --bar: light-dark(rgb(226 227 229 / .74), rgb(42 42 44 / .72));
+  /* The same bar at the bottom, where the page glows through more. */
+  --low: light-dark(rgb(228 229 232 / .6), rgb(44 44 47 / .62));
+  --card: 26px; --tile: 20px;
+  --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px);
+  /* Set by motion.ts: how long things take, and the springs they move with. */
+  --pace: 1; --span: 1.6; --smooth: ease-out; --snappy: ease-out; --lively: ease-out; --springy: ease-out;
+  --quick: calc(.18s * var(--span)) var(--snappy);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: var(--background); overscroll-behavior: none; }
+body {
+  font: 400 15px/1.2 -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif;
+  color: var(--ink); -webkit-text-size-adjust: 100%;
+  /* No made-up bold: Chrome adds one to the system font, and then every amount is too heavy. */
+  font-synthesis: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+}
+button { font: inherit; color: inherit; background: none; border: 0; text-align: inherit; touch-action: manipulation; }
+button:disabled { cursor: default; }
+input { font: inherit; color: inherit; background: none; border: 0; outline: 0; user-select: text; -webkit-user-select: text; -webkit-appearance: none; appearance: none; min-width: 0; border-radius: 0; }
+input::placeholder { color: var(--muted); opacity: .8; }
+input::-webkit-search-cancel-button { display: none; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+input:focus-visible { outline: 0; }
+svg { display: block; flex: none; }
+
+/* The phone. On a computer it is an iPhone 15 Pro in the middle of the window. */
+#app { position: fixed; inset: 0; overflow: hidden; isolation: isolate; background: var(--background); }
+.desk #app { inset: auto; left: 50%; top: 50%; width: 393px; height: 852px; margin: -426px 0 0 -196.5px; border-radius: 52px; --top: 59px; --bottom: 34px; box-shadow: 0 0 0 10px #000, 0 0 0 11px #333, 0 30px 80px rgb(0 0 0 / .5); }
+.desk.short #app { zoom: var(--zoom); }
+.desk body { background: light-dark(#dcdce0, #1a1a1c); }
+.desk #app::before { content: ''; position: absolute; z-index: 90; top: 11px; left: 50%; width: 125px; height: 37px; margin-left: -62.5px; border-radius: 19px; background: #000; pointer-events: none; }
+.desk #app::after { content: ''; position: absolute; z-index: 90; bottom: 8px; left: 50%; width: 139px; height: 5px; margin-left: -69.5px; border-radius: 3px; background: var(--ink); pointer-events: none; }
+
+.fill { position: absolute; inset: 0; }
+.glow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.page { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.scroll::-webkit-scrollbar, .side::-webkit-scrollbar { display: none; }
+.side { overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+
+/* Text */
+.display { font-size: 30px; letter-spacing: -.3px; } .title { font-size: 22px; letter-spacing: -.1px; } .heading { font-size: 17px; }
+.body { font-size: 15px; letter-spacing: -.1px; } .small { font-size: 13.5px; letter-spacing: -.04px; } .caption { font-size: 11.5px; letter-spacing: -.05px; }
+.b { font-weight: 510; } .m { color: var(--muted); } .soft { color: color-mix(in srgb, var(--ink) var(--soft, 70%), transparent); } .s75 { --soft: 75%; } .s80 { --soft: 80%; } .red { color: var(--over); }
+.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.center { text-align: center; } .num { font-variant-numeric: tabular-nums; }
+
+/* Lines and columns */
+.row { display: flex; align-items: center; } .col { display: flex; flex-direction: column; } .grow { flex: 1; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Glass: light caught on its edge, so it reads as glass on plain black too. */
+.glass, .inner, .frost { position: relative; }
+.glass { background: var(--glass); }
+/* A category card: its colour stops just before the edge, so the glass itself is the rim. */
+.rim::after { display: none; }
+.frost { background: var(--frost); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); }
+.inner { background: var(--inner); }
+.glass::after, .inner::after, .frost::after, .lit::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: .9px;
+  background: linear-gradient(135deg, var(--edge), color-mix(in srgb, var(--edge) 12%, transparent), color-mix(in srgb, var(--edge) 55%, transparent));
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+:root[data-look=light] .glass, :root[data-look=light] .frost { box-shadow: 0 1px 6px rgb(30 34 50 / .07), 0 0 0 .6px rgb(30 34 50 / .11); }
+:root[data-look=light] .inner { box-shadow: 0 0 0 .5px rgb(30 34 50 / .05); }
+.inner::after { background: linear-gradient(var(--edge), color-mix(in srgb, var(--edge) 15%, transparent)); padding: .8px; }
+/* The chosen one in a menu, row or list. */
+.lit { position: relative; background-image: linear-gradient(color-mix(in srgb, var(--ink) 20%, transparent), color-mix(in srgb, var(--ink) 8%, transparent)); }
+.lit::before { padding: 1.2px; background: linear-gradient(135deg, color-mix(in srgb, var(--ink) 85%, transparent), color-mix(in srgb, var(--ink) 35%, transparent)); }
+.lit.inner::after { display: none; }
+/* The shade lies under the white of the tile. */
+.lit.inner { background: linear-gradient(var(--inner), var(--inner)), linear-gradient(color-mix(in srgb, var(--ink) 20%, transparent), color-mix(in srgb, var(--ink) 8%, transparent)); }
+.pill { border-radius: 99px; display: flex; align-items: center; justify-content: center; }
+.on { background: var(--ink); color: var(--background); }
+.card { border-radius: var(--card); } .tile { border-radius: var(--tile); }
+/* The smooth corners of the iPhone, where the browser knows them. */
+.card, .tile, .card::after, .tile::after, .card::before, .tile::before { corner-shape: superellipse(1.35); }
+.circle { border-radius: 50%; display: grid; place-items: center; }
+
+/* Under the thumb */
+.press { transition: transform calc(.3s * var(--span)) var(--springy), opacity calc(.2s * var(--pace)); }
+.press:active:not(:disabled) { transform: scale(.95); opacity: .75; transition: transform .06s ease-out, opacity .06s; }
+.plus { transition: transform calc(.35s * var(--span)) var(--springy); } .plus:active { transform: rotate(90deg) scale(.86); }
+.line { height: 1px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+
+/* Bars that float over what scrolls. It blurs away gradually, with no line or cut. */
+.blur { position: absolute; left: 0; right: 0; z-index: -1; pointer-events: none; }
+.blur.top { top: 0; bottom: -10px; background: var(--bar); -webkit-backdrop-filter: blur(40px) saturate(1.8); backdrop-filter: blur(40px) saturate(1.8); -webkit-mask-image: linear-gradient(#000 93%, transparent); mask-image: linear-gradient(#000 93%, transparent); opacity: 0; transition: opacity var(--quick); }
+.blur.top.on { opacity: 1; background: var(--bar); }
+.blur.bottom { bottom: 0; top: -34px; background: var(--low); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); -webkit-mask-image: linear-gradient(to top, #000 45%, transparent); mask-image: linear-gradient(to top, #000 45%, transparent); }
+
+/* Liquid */
+.pour { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.pour svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pour + :not(.pour), .above { position: relative; }
+
+/* Things that move */
+@keyframes in { from { opacity: 0; } }
+@keyframes out { to { opacity: 0; } }
+@keyframes roll { from { opacity: 0; transform: translateY(.45em); filter: blur(1.5px); } }
+@keyframes rise { from { transform: translateY(100%); } }
+@keyframes fall { to { transform: translateY(100%); } }
+@keyframes grow { from { transform: scale(.6); opacity: 0; } }
+@keyframes pop { from { transform: scale(1.12); opacity: 0; } }
+@keyframes draw { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px 0 -20px 0); } }
+@keyframes fromright { from { transform: translateX(100%); opacity: 0; } }
+@keyframes fromleft { from { transform: translateX(-100%); opacity: 0; } }
+@keyframes toright { to { transform: translateX(100%); opacity: 0; } }
+@keyframes toleft { to { transform: translateX(-100%); opacity: 0; } }
+@keyframes bubble { from { transform: scale(.8); opacity: 0; } }
+.roll { display: inline-block; animation: roll calc(.36s * var(--span)) var(--snappy); }
+.draw { animation: draw calc(.7s * var(--span)) var(--smooth); }
+.fade { animation: in calc(.25s * var(--pace)); }
+.bubble { animation: bubble var(--quick); }
+
+/* Pop-ups */
+.shade { position: absolute; inset: 0; background: light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .45)); animation: in calc(.35s * var(--pace)); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--top) + 8px); border-radius: 34px 34px 0 0; overflow: hidden; isolation: isolate; background: var(--background); animation: rise calc(.38s * var(--span)) var(--smooth); display: flex; flex-direction: column; box-shadow: 0 -.5px 0 light-dark(transparent, rgb(255 255 255 / .16)); }
+.sheet.small-sheet { top: auto; max-height: calc(100% - var(--top) - 8px); padding-bottom: var(--bottom); }
+.closing > .shade { animation: out calc(.3s * var(--pace)) forwards; } .closing > .sheet { animation: fall calc(.34s * var(--span)) var(--smooth) forwards; } .closing { pointer-events: none; }
+.menu { position: absolute; background: var(--panel); -webkit-backdrop-filter: blur(28px) saturate(1.5); backdrop-filter: blur(28px) saturate(1.5); box-shadow: 0 12px 56px rgb(0 0 0 / .35) !important; animation: grow calc(.26s * var(--span)) var(--snappy); display: flex; overflow: hidden; }
+.menu.closing { animation: out calc(.12s * var(--pace)) forwards; }
+.menu > .scroll { padding: 8px; }
+.menu > .scroll.more { -webkit-mask-image: linear-gradient(transparent, #000 14px calc(100% - 26px), transparent); mask-image: linear-gradient(transparent, #000 14px calc(100% - 26px), transparent); }
+.ask { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 300px; padding: 22px 16px 16px; border-radius: 30px; background: light-dark(rgb(250 250 252 / .92), rgb(36 36 39 / .9)); -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); animation: pop calc(.26s * var(--span)) var(--smooth); }
+
+/* One line of History, with what is behind it when you swipe */
+.swipe { position: relative; overflow: hidden; touch-action: pan-y; }
+.swipe > .behind { position: absolute; inset: 0 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 0 12px; visibility: hidden; }
+.swipe.open > .behind { visibility: visible; }
+.swipe > .front { position: relative; will-change: auto; }
+.day { content-visibility: auto; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* Things that can be put in another place */
+.place { position: absolute; left: 0; top: 0; transition: transform calc(.32s * var(--span)) var(--lively); }
+.place.lifted { z-index: 5; transition: none; filter: drop-shadow(0 8px 12px rgb(0 0 0 / .3)); }
+.place.lifted .press:active { transform: none; opacity: 1; }
+
+/* What was saved, growing out of the camera area */
+.island { position: absolute; left: 50%; z-index: 80; translate: -50% 0; width: 125px; height: 37px; border-radius: 19px; background: #000; color: #fff; color-scheme: dark; overflow: hidden; opacity: 0; pointer-events: none; transition: width calc(.42s * var(--span)) var(--lively), height calc(.42s * var(--span)) var(--lively), border-radius calc(.3s * var(--pace)), opacity calc(.2s * var(--pace)) calc(.18s * var(--pace)); box-shadow: inset 0 0 0 1px transparent; }
+.island.on { width: min(361px, calc(100% - 24px)); border-radius: 34px; opacity: 1; pointer-events: auto; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2), 0 8px 18px rgb(0 0 0 / .25); transition: width calc(.42s * var(--span)) var(--lively), height calc(.42s * var(--span)) var(--lively), border-radius calc(.3s * var(--pace)), opacity .06s; }
+.two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+
+/* Charts that draw themselves */
+@keyframes ring { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fillup { from { transform: translateY(100%); } }
+.ring { animation: ring calc(.7s * var(--span)) var(--smooth); }
+.fill-up { animation: fillup calc(.7s * var(--span)) var(--smooth); }
+
+/* Inside a pop-up the bars fade without blurring: a phone draws a blur in there with a hard edge. */
+.sheet .blur { -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; }
+.sheet .blur.top.on { bottom: -14px; background: linear-gradient(light-dark(rgb(229 230 231 / .985), rgb(43 43 46 / .985)) 82%, transparent); }
+.sheet .blur.bottom { background: linear-gradient(to top, light-dark(#e9eaee, #2d2d31) 50%, transparent); }
+
+/* The months above the keypad: as tall as on the iPhone 15 Pro, less on a lower screen. */
+.limit-bars { height: clamp(40px, 94px - (852px - 100dvh), 94px); }
+.desk .limit-bars { height: 94px; }

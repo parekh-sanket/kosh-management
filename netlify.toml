@@ -1,0 +1,6 @@
+# Netlify builds the app by itself after every push to main. Nothing goes live when a test fails.
+[build]
+  command = "npm test && npm run build"
+  publish = "dist"
+[build.environment]
+  NODE_VERSION = "24"

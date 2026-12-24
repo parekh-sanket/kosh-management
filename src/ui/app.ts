@@ -1,0 +1,133 @@
+import { signal, type Signal } from '@preact/signals'
+import type { ComponentChildren, VNode } from 'preact'
+import { newFilter, type Filter } from '../core/filter.ts'
+import type { Expense, Lists } from '../core/model.ts'
+import { Store } from '../core/store.ts'
+import { PhoneDisk } from '../core/disk.ts'
+import { layoutText, readLayout, type Section } from './sections.ts'
+import type { Look } from './theme.ts'
+import { pause, setPace } from './motion.ts'
+
+// What the whole app shares: the data, the settings, where you are, and what is open on top.
+
+/** Made-up expenses, with ?demo in the address. They have their own place, so yours are never touched. */
+export const demo = new URLSearchParams(location.search).get('demo')
+export const space = demo === null ? 'expenses' : `expenses-demo${demo}`
+export const store = new Store(new PhoneDisk(space))
+
+// MARK: Settings
+
+const all = new Map<string, { usual: string; read: () => string; write: (text: string) => void }>()
+function setting<T>(name: string, first: T, read = (v: T) => v): Signal<T> {
+  const key = `${space}.${name}`
+  let value = first
+  try { const kept = localStorage.getItem(key); if (kept !== null) value = read(JSON.parse(kept)) } catch { /* Starts as new. */ }
+  const s = signal(value)
+  s.subscribe(v => { try { if (v === first) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(v)) } catch { /* Kept until the app closes. */ } })
+  all.set(name, { usual: JSON.stringify(first), read: () => JSON.stringify(s.value), write: text => { try { s.value = read(JSON.parse(text)) } catch { /* Stays as it is. */ } } })
+  return s
+}
+/** For the copy online: every setting as text. A name this version does not know is left alone. */
+export const prefs = { read: () => Object.fromEntries([...all].map(([name, s]) => [name, s.read()])), write: (name: string, text: string) => all.get(name)?.write(text), usual: (name: string) => all.get(name)?.usual }
+const oneOf = <T>(all: readonly T[], first: T) => (v: T) => all.includes(v) ? v : first
+export const homeTops = ['Ball', 'Glasses', 'Line'] as const, cardsPerRow = [2, 3, 4] as const
+export const suggestedCounts = [0, 2, 3, 4, 6, 8], noteCounts = [0, 3, 5, 8, 10, 15], speeds = [0, .6, 1, 1.5, 2], warnChoices = [0, 50, 60, 70, 80, 90]
+export const settings = {
+  appearance: setting<Look>('appearance', 'Dark', oneOf(['Light', 'Dark', 'Auto'], 'Dark')),
+  /** How long animations take: 1 is as in the iPhone app, 2 is twice as long. */
+  speed: setting<number>('animationSpeed', 1, oneOf(speeds, 1)),
+  homeTop: setting<typeof homeTops[number]>('homeTop', 'Ball', oneOf(homeTops, 'Ball')),
+  perRow: setting<number>('homeCardsPerRow', 2, oneOf<number>(cardsPerRow, 2)),
+  suggested: setting<number>('homeSuggestedCards', 3, oneOf(suggestedCounts, 3)),
+  notes: setting<number>('noteSuggestions', 5, oneOf(noteCounts, 5)),
+  warnAt: setting<number>('warnAt', 80, oneOf(warnChoices, 80)),
+  /** The order of the Overview, like "months,trend,-calendar". */
+  sections: setting<string>('overviewSections', layoutText(readLayout('')), v => layoutText(readLayout(String(v)))),
+}
+export type { Section }
+settings.speed.subscribe(setPace)
+store.warnAt = () => settings.warnAt.value
+
+// MARK: Where you are
+
+export type Screen = 'Home' | 'Overview' | 'Budgets' | 'History'
+/** Where the next screen grows out of, in points on the screen. */
+export interface Origin { x: number; y: number; width: number; height: number; color: string; radius: number }
+/** A new expense, or an existing one to edit. */
+export interface Entry { id: number; categoryID: string; person: string; existing?: Expense; paise?: number; origin?: Origin }
+
+export const screen = signal<Screen>('Home')
+export const entry = signal<Entry | undefined>(undefined)
+/** The person last chosen at the top right. Undefined is the first one in the list, which is how the app always opens. */
+export const person = signal<string | undefined>(undefined)
+/** Whether "All" is chosen. Home still needs one person, and keeps showing the last one. */
+export const everyone = signal(false)
+/** Goes up when the open tab is tapped again: that page drops its filters. */
+export const clears = signal(0)
+export const filter = signal<Filter>(newFilter())
+
+let count = 0
+export const newKey = () => ++count
+/** Whose spending every page shows. Undefined is all people together. */
+export const who = () => everyone.value || store.active('people').length < 2 ? undefined : store.usable('people', person.value)
+/** The one person Home shows. */
+export const someone = () => store.usable('people', person.value)
+export function show(id: string | undefined) { everyone.value = id === undefined; if (id !== undefined) person.value = id }
+export function firstPerson() { person.value = undefined; everyone.value = false }
+export function add(categoryID: string, person: string, more: Partial<Entry> = {}) { entry.value = { id: newKey(), categoryID, person, ...more } }
+export function edit(e: Expense, origin?: Origin) { add(e.categoryID, e.person, { existing: e, ...(origin ? { origin } : {}) }) }
+/** Opens History with these expenses. */
+export function showExpenses(wanted: Filter) { closeLayers(); show(wanted.person); filter.value = wanted; screen.value = 'History' }
+
+// MARK: On top
+
+export interface Layer { id: number; draw: (close: () => void) => VNode; small: boolean; closing: boolean; closed?: (() => void) | undefined }
+export const layers = signal<Layer[]>([])
+/** Opens a pop-up. It slides up, and a swipe down closes it. */
+export function present(draw: Layer['draw'], more: { small?: boolean; closed?: () => void } = {}) {
+  panel.value = undefined; calm(200)
+  layers.value = [...layers.value, { id: newKey(), draw, small: !!more.small, closing: false, closed: more.closed }]
+}
+export function closeLayer(id: number) {
+  const found = layers.value.find(l => l.id === id)
+  if (!found || found.closing) return
+  if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
+  panel.value = undefined
+  calm()
+  layers.value = layers.value.map(l => l.id === id ? { ...l, closing: true } : l)
+  setTimeout(() => { layers.value = layers.value.filter(l => l.id !== id); found.closed?.() }, pause(340))
+}
+export function closeLayers() { for (const l of layers.value) closeLayer(l.id) }
+
+export interface Box { x: number; y: number; width: number; height: number }
+/** The one drop-down that is open. */
+export interface Panel { id: string; box: Box; width: number; draw: (close: () => void) => ComponentChildren; twice?: (() => void) | undefined; opened: number }
+export const panel = signal<Panel | undefined>(undefined)
+export const closePanel = () => { panel.value = undefined }
+
+export interface Question { title: string; text?: string; buttons: { name: string; red?: boolean; run?: () => void }[] }
+export const question = signal<Question | undefined>(undefined)
+export const tell = (title: string, text?: string) => { question.value = { title, ...(text ? { text } : {}), buttons: [{ name: 'OK' }] } }
+/** Asks before something is deleted or removed. */
+export const confirm = (title: string, text: string | undefined, name: string, run: () => void) => { question.value = { title, ...(text ? { text } : {}), buttons: [{ name: 'Cancel' }, { name, red: true, run }] } }
+store.problem.subscribe(text => { if (text) { store.problem.value = undefined; tell('Please check', text) } })
+
+// MARK: Taps
+
+/** Two taps on the same thing within this time, in milliseconds, are a double tap. */
+export const twice = 450
+let calmUntil = 0, lastTap = { x: 0, y: 0 }, calmAt = lastTap
+/** After a screen closes, the same spot takes no taps for a short moment. A quick second tap was meant for that screen, not for what is behind it. */
+export const calm = (ms = twice) => { calmUntil = performance.now() + ms; calmAt = lastTap }
+for (const kind of ['pointerdown', 'click'] as const) addEventListener(kind, e => { const near = Math.hypot(e.clientX - calmAt.x, e.clientY - calmAt.y) < 60; if (kind === 'pointerdown') lastTap = { x: e.clientX, y: e.clientY }; if (performance.now() < calmUntil && near) { e.stopPropagation(); e.preventDefault() } }, true)
+
+export const root = () => document.getElementById('app')!
+/** Where something is on the phone, also when the phone is drawn in the middle of a computer's window. */
+export function boxOf(el: Element): Box {
+  const at = el.getBoundingClientRect(), app = root().getBoundingClientRect(), scale = app.width / root().offsetWidth || 1
+  return { x: (at.left - app.left) / scale, y: (at.top - app.top) / scale, width: at.width / scale, height: at.height / scale }
+}
+export const originOf = (el: Element, color: string, radius: number): Origin => ({ ...boxOf(el), color, radius })
+/** Whether a keyboard on the screen covers the keypad. A computer has none. */
+export const touch = matchMedia('(pointer: coarse)').matches
+export type { Lists }
