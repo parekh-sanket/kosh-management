@@ -21,7 +21,11 @@ const asked = 'google.asked', fresh = () => [...crypto.getRandomValues(new Uint8
 export function goToGoogle() {
   const state = fresh(), nonce = fresh()
   localStorage.setItem(asked, JSON.stringify({ state, nonce, at: Date.now() }))
-  location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: googleClient, redirect_uri: `${location.origin}/__/auth/handler`, response_type: 'id_token', scope: 'openid email', prompt: 'select_account', state, nonce })}`)
+  const page = `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: googleClient, redirect_uri: `${location.origin}/__/auth/handler`, response_type: 'id_token', scope: 'openid email', prompt: 'select_account', state, nonce })}`
+  // In its own window, so the app stays as it is below.
+  const own = window.open(page, '_blank')
+  if (!own) location.assign(page)
+  return own
 }
 /** Only an answer to what this phone asked a moment ago counts, so nobody can sign it in to another account with a link. */
 export async function arrived(answer: URLSearchParams) {

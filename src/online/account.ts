@@ -41,7 +41,7 @@ const writeState = (s: SyncState) => twice(db => new Promise<void>((ok, no) => {
 
 // MARK: Signing in
 
-interface Google { current(): Promise<Person | undefined>; enter(): Promise<Person>; leave(): Promise<void>; inside?: boolean; goToGoogle?(): void; arrived?(answer: URLSearchParams): Promise<Person> }
+interface Google { current(): Promise<Person | undefined>; enter(): Promise<Person>; leave(): Promise<void>; inside?: boolean; goToGoogle?(): { close(): void } | null; arrived?(answer: URLSearchParams): Promise<Person> }
 let google: Promise<Google> | undefined
 /** Loaded before the button is tapped, because an iPhone only opens Google's page straight after a tap. */
 export const prepare = () => google ??= (import.meta.env.DEV && (window as { fakeGoogle?: Google }).fakeGoogle ? Promise.resolve((window as { fakeGoogle?: Google }).fakeGoogle!) : import('./google.ts')).catch(e => { google = undefined; throw e })
@@ -53,7 +53,7 @@ const count = (n: number) => n === 1 ? '1 change' : `${n} changes`
 export async function signIn() {
   if (!ready) { getReady(); tell('No internet', 'You need internet to sign in the first time.'); return }
   try {
-    if (ready.inside) { await store.settled(); ready.goToGoogle!() } else await arrive(await ready.enter())
+    if (ready.inside) waitFor(ready.goToGoogle!()); else await arrive(await ready.enter())
   } catch (e) { refused(e) }
 }
 /** Google's answer, when the app was opened with one. It leaves the address at once. */
@@ -66,14 +66,41 @@ function answer() {
 async function comeBack(found: URLSearchParams) {
   try {
     const google = ready = await prepare()
-    if (await arrive(await google.arrived!(found))) tell('Signed in', 'Your expenses are now copied online by themselves.')
-  } catch (e) { refused(e) } finally { void syncNow() }
+    back = true
+    if (!await arrive(await google.arrived!(found))) void syncNow()
+  } catch (e) { refused(e); void syncNow() }
+}
+const signed = `${space}.signed`, lastSigned = () => { try { return Number(localStorage.getItem(signed) ?? 0) } catch { return 0 } }
+const welcome = () => tell('Signed in', 'Your expenses are now copied online by themselves.')
+/** In the page Google came back to. The app below takes over when there is one; otherwise this one starts fresh, with the right size. */
+let back = false
+async function handOver() {
+  await store.settled()
+  try { localStorage.setItem(signed, String(Date.now())); sessionStorage.setItem(signed, '1') } catch { /* Only the message is missing then. */ }
+  if (opener) close()
+  setTimeout(() => location.reload(), 700)
+}
+/** Below Google's page. Looks whether someone signed in there. */
+let waiter: ReturnType<typeof setInterval> | undefined
+function waitFor(page: { close(): void } | null) {
+  const start = Date.now()
+  clearInterval(waiter)
+  waiter = setInterval(() => {
+    if (Date.now() - start > 1_800_000) clearInterval(waiter)
+    if (lastSigned() < start) return
+    clearInterval(waiter)
+    try { page?.close() } catch { /* It is closed by hand then. */ }
+    turn++; account.value = signedIn() ?? undefined; status.value = 'working'
+    void store.reload(); welcome(); later(1_000)
+    // Should this window not know it yet, it does after starting again.
+    setTimeout(() => { if (status.value === 'signin') location.reload() }, 6_000)
+  }, 500)
 }
 /** An iPhone can show Google's page on top of the app, which is then still open below. It follows who signed in or out there. */
 function follow() {
   const email = signedIn() ?? undefined
   if (email === account.peek()) return
-  turn++; account.value = email; clearTimeout(timer)
+  turn++; account.value = email; clearTimeout(timer); void store.reload()
   if (email === undefined) status.value = 'off'; else { status.value = 'working'; later(1_500) }
 }
 function refused(e: unknown) {
@@ -105,7 +132,7 @@ async function change(person: Person) {
     filter.value = newFilter(); firstPerson(); begin(person)
   } catch (e) { store.log('problem', `Change account: ${e}`); await ready!.leave(); tell('Could not change the account.') }
 }
-function begin(person: Person) { turn++; remember(person.email); store.log('sync', 'Signed in'); void syncNow() }
+function begin(person: Person) { turn++; remember(person.email); store.log('sync', 'Signed in'); if (back) void handOver(); else void syncNow() }
 export async function signOut() {
   // Slow internet does not hold up the question.
   await Promise.race([syncNow(), new Promise(ok => setTimeout(ok, 2_000))])
@@ -173,6 +200,7 @@ export function startAccount() {
   addEventListener('online', () => { misses = 0; void syncNow() })
   addEventListener('offline', () => { if (account.value !== undefined) status.value = 'offline' })
   document.addEventListener('visibilitychange', () => { follow(); if (document.hidden || Date.now() - lastDone.value > 30_000) void syncNow() })
+  try { if (sessionStorage.getItem(signed)) { sessionStorage.removeItem(signed); welcome() } } catch { /* Only the message is missing then. */ }
   const found = answer()
   if (found) { void comeBack(found); return }
   // The app opens first, then looks for changes.

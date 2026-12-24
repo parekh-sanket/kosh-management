@@ -26,11 +26,16 @@ export function startPhone() {
     page.style.setProperty('--zoom', String(Math.min(1, innerHeight / need)))
     safeTop.value = desk ? 59 : probe.offsetHeight
     // The keyboard of a phone covers the page instead of making it smaller, so the page ends above it.
-    const keys = desk || !view ? 0 : Math.round(innerHeight - view.height), open = keys > 80 && view!.scale < 1.05, app = root()
+    // Only while something is being typed: after Google's page, an iPhone can say that nothing of the app is visible, and it would shrink to nothing.
+    const typing = !!document.activeElement?.matches('input'), app = root(), keys = desk || !view || !typing ? 0 : Math.round(innerHeight - view.height), open = keys > 80 && keys < innerHeight * .7 && view!.scale < 1.05
     app.style.bottom = open ? `${keys}px` : ''
     if (open) { app.style.setProperty('--bottom', '0px'); scrollTo(0, 0); requestAnimationFrame(() => (document.activeElement as HTMLElement | null)?.scrollIntoView?.({ block: 'nearest' })) } else app.style.removeProperty('--bottom')
   }
   fit()
+  // An iPhone does not always tell when the size is right again.
+  const again = () => { fit(); for (const ms of [100, 400, 1200]) setTimeout(fit, ms) }
+  for (const kind of ['pageshow', 'focus']) addEventListener(kind, again)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) again() })
   addEventListener('resize', fit); view?.addEventListener('resize', fit); view?.addEventListener('scroll', () => { if (scrollY) scrollTo(0, 0) })
   // After the keyboard, an iPhone can leave the page moved up a little.
   addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches('input')) { scrollTo(0, 0); fit() } }, 350))

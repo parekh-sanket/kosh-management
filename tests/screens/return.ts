@@ -35,7 +35,17 @@ await step(p, 'inside the app, like on an iPhone', async () => {
   ok('nothing left in the address', await p.run('location.hash') === ''); ok('no warning any more', !await dot()); await p.reload(); await p.wait(1500); ok('says it only once', !/Signed in/.test(await text()))
 })
 await step(p, 'signed in on top of the app', async () => {
+  await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.fakeGoogle.goToGoogle=()=>({close(){window.closedIt=true}})` })
   await p.run("localStorage.removeItem('expenses.account');sessionStorage.removeItem('fake')"); await p.reload(); await p.wait(800); ok('signed out', await dot())
-  await p.run("sessionStorage.setItem('fake','ann');localStorage.setItem('expenses.account','ann@example.com');document.dispatchEvent(new Event('visibilitychange'))"); await p.wait(4000); ok('the app below follows', !await dot())
+  await p.tap('Settings', 700); await p.tap('Google account', 800); await p.tap('Continue with Google', 600)
+  await p.run("sessionStorage.setItem('fake','ann');localStorage.setItem('expenses.account','ann@example.com');localStorage.setItem('expenses.signed',String(Date.now()))"); await p.wait(3500)
+  ok('the app below follows', /Signed in/.test(await text()) && /Everything is copied/.test(await text()), (await text()).slice(-300)); ok("Google's page is closed", await p.run('window.closedIt')); await p.tap('OK', 500); ok('no warning', !await dot())
+})
+await step(p, 'the phone says nothing is visible', async () => {
+  const high = () => p.run("document.getElementById('app').getBoundingClientRect().height")
+  await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `{const real=Object.getOwnPropertyDescriptor(VisualViewport.prototype,'height').get;window.seen=0;Object.defineProperty(VisualViewport.prototype,'height',{get(){return window.seen??real.call(this)}})}` })
+  await p.reload(); await p.wait(700); ok('not a black screen', await high() === 852, await high())
+  await p.run('window.seen=500'); await p.tap('Food', 800); await p.run("document.querySelector('input').focus();visualViewport.dispatchEvent(new Event('resize'))"); await p.wait(300); ok('still makes room for the keyboard', await high() === 500, await high())
+  await p.run("document.activeElement.blur()"); await p.wait(600); ok('full again after it', await high() === 852, await high())
 })
 console.log('R problems:', p.problems.join('\n')); await p.close(); process.exit()
