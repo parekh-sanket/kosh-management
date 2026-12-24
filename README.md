@@ -1,41 +1,68 @@
-# Kosh Management
+<h1 align="center">Kosh Management</h1>
+<p align="center"><b>A free expense manager app for your iPhone.</b><br>Add what you spend in a few taps, set budgets, and see where your money goes.<br>Works without internet. No ads, no tracking.</p>
 
-A calm, fast expense manager for the Home Screen of an iPhone. It works fully without internet, has no ads and no tracking, and is free.
+<p align="center">
+  <img src="docs/photos/home.png" width="240" alt="Home: what was spent this month, and a card for each category">
+  <img src="docs/photos/add.png" width="240" alt="Adding an expense: the amount, a note, the day and how it was paid">
+  <img src="docs/photos/overview.png" width="240" alt="Overview: what is left of the budget and how the month is going">
+</p>
 
-- Add an expense in a few taps: category, amount, done
-- For you and the people you spend for, with budgets for each of them or for all together
-- See where the money went, month by month, and ask "Can I buy it?" before you buy
-- Your data stays on your phone. A private copy online, with your own Google account, is optional
+*Kosh* (कोश) means treasury. It is a personal expense tracker made for Indian rupees, UPI, cash and cards, for you and the people you spend for.
 
-On a computer it is shown as an iPhone in the middle of the window. Made with Preact, TypeScript and Vite.
+> The numbers in all photos are made up.
 
-## Work on it
+## What it does
 
-Needs Node 24. `npm install`, then:
+- **Add an expense in seconds.** Tap a category, type the amount, tap Done. You can add up on the keypad: `120 + 45`.
+- **For the whole family.** Me, Home, Wife, or anyone you add. Each person has their own categories and budgets.
+- **Budgets that show themselves.** Every budget is a glass that fills up. You are warned before it is over.
+- **"Can I buy it?"** Type a price before you buy, and it tells you whether your budget allows it.
+- **Clear charts.** Where the money went, month by month, day by day, and what cost more than usual.
+- **Search and filters.** By person, category, way to pay, dates or note.
+- **Yours to arrange.** Your own categories, icons, colours, order, and a dark or light look.
+- **Works without internet.** Everything is kept on your phone first.
+- **A private copy online, if you want it.** Sign in with Google and get everything back on a new phone.
+- **Your data is yours.** Save a backup file, or export everything for Excel.
 
-| | |
+## Photos
+
+| Budgets | Can I buy it? | New budget |
+|:---:|:---:|:---:|
+| <img src="docs/photos/budgets.png" width="220" alt="Budgets as glasses that fill up"> | <img src="docs/photos/buy.png" width="220" alt="Checking a price before buying"> | <img src="docs/photos/new-budget.png" width="220" alt="A new budget next to the last months"> |
+| **History** | **Settings** | **Light look** |
+| <img src="docs/photos/history.png" width="220" alt="Every expense, by day"> | <img src="docs/photos/settings.png" width="220" alt="Settings"> | <img src="docs/photos/home-light.png" width="220" alt="Home in the light look"> |
+
+## Put it on your iPhone
+
+1. Open the app's web address in **Safari**.
+2. Tap **Share**, then **Add to Home Screen**, then **Add**.
+3. Open **Kosh** from your Home Screen, and always use that one. Safari and the Home Screen can keep separate data.
+
+There is no App Store and nothing to pay. On a computer the app is shown as an iPhone in the middle of the window.
+
+## Guides
+
+| Guide | What is in it |
 |---|---|
-| `npm run dev` | Work on it: http://127.0.0.1:5180 (`?demo` for 6 months of made-up data, `?demo=36` for 3 years) |
-| `npm run build` | The finished app in `dist/`. Any host for plain files works, if it has https |
-| `npm run preview` | Try the finished app: http://127.0.0.1:5181 |
-| `npm test` | The logic: saving, undo, budgets, backups |
-| `zsh tests/parity.sh` | Compares every number with the original Swift app, which is not in this repository. Without it these tests are skipped |
-| `npm run screens` | Uses the app with real touches in a Chrome without a window (`npm run dev` must be running). Pictures: `node_modules/.pictures` |
+| [How to use the app](docs/USING.md) | Every page, step by step |
+| [Run your own](docs/SETUP.md) | From downloading the code to your own live app, step by step |
+| [How it works](docs/HOW-IT-WORKS.md) | Storage, the copy online, security and tests, for developers |
 
-- `src/core` has no screen code: money, dates, the store, insights. `src/ui` has the shared parts, `src/pages` the pages, `src/charts` the charts.
-- Everything is kept in IndexedDB on the phone, a month at a time, with a copy a day for the last 7 days. Nothing is sent anywhere, unless you sign in.
-- `sw.js` is made by `vite.config.ts` and keeps the whole app on the phone, so it opens without internet.
+## Try it on your computer
 
-## The copy online
+You need [Node](https://nodejs.org) 24.
 
-Optional, under Settings, Google account. `src/core/sync.ts` brings the phone and the copy together (the phone is always first; when both changed the same thing, the newest change stays), `src/online/cloud.ts` talks to Firestore, `src/online/account.ts` decides when. Each account only sees its own data: `firestore.rules` has to be the same as the rules in the Firebase console. A new web address has to be added in Firebase under Authentication, Settings, Authorised domains.
+```sh
+git clone https://github.com/parekh-sanket/kosh-management.git
+cd kosh-management
+npm install
+npm run dev
+```
 
-`tests/sync.test.ts` tries phones that change things at the same time (`SEEDS=400 npm test` for a long run), `tests/screens/account.ts` the whole flow against a pretend server.
+Open <http://127.0.0.1:5180/?demo> to see it with six months of made-up expenses.
 
-## Your own version
-
-Please use your own free Firebase project: put its settings in `src/online/config.ts`, its address in `public/_headers` (`frame-src`), and publish `firestore.rules` there. The settings in this repository are not secret, but they belong to the original app.
+Made with [Preact](https://preactjs.com), TypeScript and [Vite](https://vite.dev). The copy online uses [Firebase](https://firebase.google.com) on its free plan.
 
 ## Licence
 
-MIT, see `LICENSE`.
+[MIT](LICENSE). Use it, change it and share it.
