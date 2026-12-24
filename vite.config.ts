@@ -9,6 +9,8 @@ const offline = (): Plugin => ({
     const files = ['./', ...Object.keys(bundle).filter(f => f !== 'index.html').map(f => './' + f), ...readdirSync('public').filter(f => !/^[._]/.test(f)).map(f => './' + f)]
     const mark = createHash('sha256')
     for (const [name, file] of Object.entries(bundle).sort(([a], [b]) => a < b ? -1 : 1)) mark.update(name).update('code' in file ? file.code : file.source)
+    // Also a new picture is a new version.
+    for (const f of readdirSync('public').sort()) if (!/^[._]/.test(f)) mark.update(f).update(readFileSync(`public/${f}`))
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: `const NAME = 'app-${mark.digest('hex').slice(0, 12)}', FILES = ${JSON.stringify(files)}
 self.addEventListener('install', e => { e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())) })
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(all => Promise.all(all.filter(n => n.startsWith('app-') && n !== NAME).map(n => caches.delete(n)))).then(() => self.clients.claim())) })
