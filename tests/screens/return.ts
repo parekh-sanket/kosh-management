@@ -27,11 +27,15 @@ await step(p, 'never signed in', async () => {
   await p.tap('Food', 700); await p.tap('9', 60); await p.tap('Done', 900); ok('warns after the first expense', await dot()); await p.wait(5500); await p.tap('Settings', 700); { const t = await text(); ok('Settings says it first', t.includes('No copy online yet') && t.indexOf('No copy online yet') < t.indexOf('Appearance')) }; await p.snap(S + 'unsafe-settings.png')
 })
 await step(p, 'inside the app, like on an iPhone', async () => {
-  await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `Object.assign(window.fakeGoogle,{inside:true,enter:()=>{sessionStorage.setItem('fake',sessionStorage.getItem('nobody')?'':'ann');location.reload();return new Promise(()=>{})},arrived:()=>window.fakeGoogle.current()})` })
+  await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `Object.assign(window.fakeGoogle,{inside:true,goToGoogle:()=>{history.replaceState(null,'','/#state=1&'+(sessionStorage.getItem('nobody')?'error=access_denied':'id_token=x'));location.reload()},arrived:async a=>{if(a.get('error'))throw Object.assign(new Error(),{code:'user-cancelled'});sessionStorage.setItem('fake','ann');return window.fakeGoogle.current()}})` })
   await p.run("sessionStorage.setItem('nobody','1')"); await p.reload(); await p.wait(800)
   const enter = async () => { await p.tap('Settings', 700); await p.tap('Google account', 800); await p.tap('Continue with Google', 2500) }
-  await enter(); ok('says when it did not work', /Not signed in yet/.test(await text())); await p.tap('OK', 600)
+  await enter(); ok('cancelled: just goes on', !/Could not|Signed in/.test(await text()) && await dot())
   await p.run("sessionStorage.removeItem('nobody')"); await enter(); ok('signed in after coming back', /Signed in/.test(await text()) && /₹\s*259/.test(await text()), (await text()).slice(-400)); await p.tap('OK', 600); await p.wait(1500)
-  ok('no warning any more', !await dot()); await p.reload(); await p.wait(1500); ok('says it only once', !/Signed in/.test(await text()))
+  ok('nothing left in the address', await p.run('location.hash') === ''); ok('no warning any more', !await dot()); await p.reload(); await p.wait(1500); ok('says it only once', !/Signed in/.test(await text()))
+})
+await step(p, 'signed in on top of the app', async () => {
+  await p.run("localStorage.removeItem('expenses.account');sessionStorage.removeItem('fake')"); await p.reload(); await p.wait(800); ok('signed out', await dot())
+  await p.run("sessionStorage.setItem('fake','ann');localStorage.setItem('expenses.account','ann@example.com');document.dispatchEvent(new Event('visibilitychange'))"); await p.wait(4000); ok('the app below follows', !await dot())
 })
 console.log('R problems:', p.problems.join('\n')); await p.close(); process.exit()

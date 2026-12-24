@@ -5,9 +5,9 @@
 [build.environment]
   NODE_VERSION = "24"
 
-# Signing in on an iPhone only works when Firebase's part of it comes from this same address.
+# Where Google comes back to after signing in on an iPhone. What it says is behind the #, which stays in the browser.
 [[redirects]]
-  from = "/__/auth/*"
-  to = "https://kosh-management.firebaseapp.com/__/auth/:splat"
-  status = 200
+  from = "/__/auth/handler"
+  to = "/"
+  status = 302
   force = true

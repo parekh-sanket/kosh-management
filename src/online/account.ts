@@ -41,7 +41,7 @@ const writeState = (s: SyncState) => twice(db => new Promise<void>((ok, no) => {
 
 // MARK: Signing in
 
-interface Google { current(): Promise<Person | undefined>; enter(): Promise<Person>; leave(): Promise<void>; inside?: boolean; arrived?(): Promise<Person | undefined> }
+interface Google { current(): Promise<Person | undefined>; enter(): Promise<Person>; leave(): Promise<void>; inside?: boolean; goToGoogle?(): void; arrived?(answer: URLSearchParams): Promise<Person> }
 let google: Promise<Google> | undefined
 /** Loaded before the button is tapped, because an iPhone only opens Google's page straight after a tap. */
 export const prepare = () => google ??= (import.meta.env.DEV && (window as { fakeGoogle?: Google }).fakeGoogle ? Promise.resolve((window as { fakeGoogle?: Google }).fakeGoogle!) : import('./google.ts')).catch(e => { google = undefined; throw e })
@@ -53,25 +53,30 @@ const count = (n: number) => n === 1 ? '1 change' : `${n} changes`
 export async function signIn() {
   if (!ready) { getReady(); tell('No internet', 'You need internet to sign in the first time.'); return }
   try {
-    // The app makes way for Google's page, and starts again afterwards.
-    if (ready.inside) { await store.settled(); left(true) }
-    await arrive(await ready.enter())
+    if (ready.inside) { await store.settled(); ready.goToGoogle!() } else await arrive(await ready.enter())
   } catch (e) { refused(e) }
 }
-const leaving = `${space}.leaving`
-const left = (on: boolean) => { try { if (on) localStorage.setItem(leaving, String(Date.now())); else localStorage.removeItem(leaving) } catch { /* Then it has to be tapped again. */ } }
-const wasLeft = () => { try { return Date.now() - Number(localStorage.getItem(leaving) ?? 0) < 900_000 } catch { return false } }
-/** The app started again after Google's page. */
-async function comeBack() {
-  left(false)
+/** Google's answer, when the app was opened with one. It leaves the address at once. */
+function answer() {
+  const found = new URLSearchParams(location.hash.slice(1))
+  if (!found.has('state')) return undefined
+  history.replaceState(null, '', location.pathname + location.search)
+  return found
+}
+async function comeBack(found: URLSearchParams) {
   try {
-    const google = ready = await prepare(), person = await google.arrived?.()
-    if (!person) { store.log('problem', 'Sign in: came back without an account'); tell('Not signed in yet', 'Please try again in Settings, under Google account.'); return }
-    if (await arrive(person)) tell('Signed in', 'Your expenses are now copied online by themselves.')
+    const google = ready = await prepare()
+    if (await arrive(await google.arrived!(found))) tell('Signed in', 'Your expenses are now copied online by themselves.')
   } catch (e) { refused(e) } finally { void syncNow() }
 }
+/** An iPhone can show Google's page on top of the app, which is then still open below. It follows who signed in or out there. */
+function follow() {
+  const email = signedIn() ?? undefined
+  if (email === account.peek()) return
+  turn++; account.value = email; clearTimeout(timer)
+  if (email === undefined) status.value = 'off'; else { status.value = 'working'; later(1_500) }
+}
 function refused(e: unknown) {
-  left(false)
   const code = (e as { code?: string }).code ?? ''
   if (/popup-closed|cancelled-popup|user-cancelled/.test(code)) return
   store.log('problem', `Sign in: ${code || e}`)
@@ -164,11 +169,12 @@ export function startAccount() {
   store.changed = () => { others(); if (account.value !== undefined) later(1_500) }
   let start = true
   effect(() => { prefs.read(); if (!start && account.peek() !== undefined) later(1_500); start = false })
+  addEventListener('storage', follow); addEventListener('pageshow', follow)
   addEventListener('online', () => { misses = 0; void syncNow() })
   addEventListener('offline', () => { if (account.value !== undefined) status.value = 'offline' })
-  document.addEventListener('visibilitychange', () => { if (document.hidden || Date.now() - lastDone.value > 30_000) void syncNow() })
-  if (wasLeft()) { void comeBack(); return }
-  left(false)
+  document.addEventListener('visibilitychange', () => { follow(); if (document.hidden || Date.now() - lastDone.value > 30_000) void syncNow() })
+  const found = answer()
+  if (found) { void comeBack(found); return }
   // The app opens first, then looks for changes.
   if (email !== null) setTimeout(() => { void syncNow() }, 1_200)
 }
