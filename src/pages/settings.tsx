@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { backupText, readBackup, spreadsheet } from '../core/backup.ts'
 import { newFilter } from '../core/filter.ts'
 import { choiceIcon, listed, newID, nouns, paymentIcons, peopleIcons, type Category, type Choice } from '../core/model.ts'
-import { account, getReady, signIn, signOut, status, syncNow } from '../online/account.ts'
+import { account, getReady, signIn, signOut, status, syncNow, unsafe } from '../online/account.ts'
 import { confirm, demo, filter, noteCounts, present, settings, speeds, store, tell, touch, warnChoices } from '../ui/app.ts'
 import { Pour } from '../ui/liquid.tsx'
 import { colour } from '../ui/theme.ts'
@@ -44,7 +44,10 @@ const Item = ({ icon, color, title, detail, onClick, arrow }: { icon: string; co
 function Menu({ open, close }: { open: (page: Page) => void; close: () => void }) {
   const suggested = settings.suggested.value, notes = settings.notes.value, parts = readLayout(settings.sections.value), names = (list: 'people' | 'payments') => { const all = store.active(list); return `${all.length}: ${all.map(i => i.name).join(', ')}` }
   const row = (page: Page, icon: string, color: number, title: string, detail: string) => <Item icon={icon} color={color} title={title} detail={detail} onClick={() => open(page)} arrow />
+  // On top while something is wrong with it.
+  const first = unsafe(), online = () => row('account', 'person', 0xA9CFFF, 'Google account', account.value === undefined ? unsafe() ? 'No copy online yet. Sign in' : 'Keep a copy online' : statusText())
   return <Scroll top={<SheetBar title="Settings" close={close} />}><div class="col" style={{ gap: 20, padding: '8px 16px calc(24px + var(--bottom))' }}>
+    {first && <Group rows={[online()]} />}
     <Group title="Look" rows={[
       row('appearance', 'appearance', 0xC5B4FF, 'Appearance', settings.appearance.value),
       row('speed', 'speed', 0xFFDF8C, 'Animations', speedName(settings.speed.value)),
@@ -55,7 +58,7 @@ function Menu({ open, close }: { open: (page: Page) => void; close: () => void }
     <Group title="Your lists" rows={[
       row('categories', 'tag', 0xFFC2A0, 'Categories', `${store.active('categories').length} in all, sorted by person`),
       row('people', 'person.2', 0xA6EBC3, 'People', names('people')), row('payments', 'creditcard', 0xFFDF8C, 'Ways to pay', names('payments'))]} />
-    <Group title="Your data" rows={[...(demo === null || import.meta.env.DEV ? [row('account', 'person', 0xA9CFFF, 'Google account', account.value === undefined ? 'Keep a copy online' : statusText())] : []), row('backup', 'drive', 0xFFB0D2, 'Backup and export', 'Save, restore or open in Excel')]} />
+    <Group title="Your data" rows={[...(!first && (demo === null || import.meta.env.DEV) ? [online()] : []), row('backup', 'drive', 0xFFB0D2, 'Backup and export', 'Save, restore or open in Excel')]} />
     <span class="small m center">{account.value === undefined ? 'Everything stays on this phone.' : 'On this phone, with a copy online.'}</span>
   </div></Scroll>
 }

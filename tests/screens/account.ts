@@ -10,7 +10,7 @@ const open = async (uid: string) => {
 }
 const spend = async (p: Phone, what: string, keys: string) => { await p.tap(what, 700); for (const k of keys) await p.tap(k, 60); await p.tap('Done', 900) }
 const signIn = async (p: Phone) => { await menu(p); await p.tap('Google account', 700); await p.tap('Continue with Google', 1200) }
-const menu = async (p: Phone) => { for (let i = 0; i < 30 && /Undo/.test(await p.text()); i++) await p.wait(300); await p.tap('Settings', 700); await scroll(p, 900); await p.wait(250) }
+const menu = async (p: Phone) => { for (let i = 0; i < 30 && /Undo/.test(await p.text()); i++) await p.wait(300); await p.tap('Settings', 700); if (!/No copy online yet|sign in again|Could not copy/.test(await p.text())) await scroll(p, 900); await p.wait(250) }
 const away = async (p: Phone) => { await p.tap('Close', 700) }
 const net = (p: Phone, offline: boolean) => p.send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
 const text = (p: Phone) => p.text(), items = () => [...cloud.docs.keys()]

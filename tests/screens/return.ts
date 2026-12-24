@@ -10,10 +10,20 @@ await step(p, 'first', async () => {
   await p.tap('Used Kosh before?', 900); await p.tap('Continue with Google', 1500); await p.tap('Close', 800); ok('gone after signing in', !/Used Kosh before\?/.test(await text()))
   await p.tap('Food', 700); for (const k of '250') await p.tap(k, 60); await p.tap('Done', 900); await p.wait(2500); ok('online', [...cloud.docs.keys()].some(k => k.includes('expenses.')))
 })
+const dot = () => p.run("!!document.querySelector('.unsafe')")
+await step(p, 'warns', async () => {
+  ok('no warning while copied', !await dot()); await p.run("sessionStorage.removeItem('fake')"); await p.reload(); await p.wait(2500); ok('warns when signed out by itself', await dot()); await p.snap(S + 'unsafe.png')
+  await p.tap('Settings', 700); ok('says why', /Please sign in again/.test(await text())); await p.tap('Close', 700)
+  await p.run("sessionStorage.setItem('fake','ann')"); await p.reload(); await p.wait(2500); ok('warning goes away', !await dot())
+})
 await step(p, 'only the expenses are gone', async () => { await wipe(['expenses']); await p.reload(); await p.wait(3000); ok('back by itself', /₹\s*250/.test(await text()), (await text()).slice(0, 200)) })
 await step(p, 'everything is gone', async () => {
   await wipe(['expenses', 'expenses-sync']); await p.run('localStorage.clear();sessionStorage.clear()'); await p.reload(); await p.wait(1500)
-  ok('empty', !/₹\s*250/.test(await text())); await p.tap('Used Kosh before?', 900); await p.tap('Continue with Google', 2000); await p.tap('Close', 800); ok('back after signing in', /₹\s*250/.test(await text()), (await text()).slice(0, 200))
+  ok('no warning without expenses', !await dot()); ok('empty', !/₹\s*250/.test(await text())); await p.tap('Used Kosh before?', 900); await p.tap('Continue with Google', 2000); await p.tap('Close', 800); ok('back after signing in', /₹\s*250/.test(await text()), (await text()).slice(0, 200))
   await p.reload(); await p.wait(700); ok('and stored on the phone again', /₹\s*250/.test(await text()))
+})
+await step(p, 'never signed in', async () => {
+  await wipe(['expenses', 'expenses-sync']); await p.run('localStorage.clear();sessionStorage.clear()'); await p.reload(); await p.wait(1000)
+  await p.tap('Food', 700); await p.tap('9', 60); await p.tap('Done', 900); ok('warns after the first expense', await dot()); await p.wait(5500); await p.tap('Settings', 700); { const t = await text(); ok('Settings says it first', t.includes('No copy online yet') && t.indexOf('No copy online yet') < t.indexOf('Appearance')) }; await p.snap(S + 'unsafe-settings.png')
 })
 console.log('R problems:', p.problems.join('\n')); await p.close(); process.exit()

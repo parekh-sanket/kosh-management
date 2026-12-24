@@ -14,6 +14,8 @@ type Status = 'off' | 'working' | 'done' | 'offline' | 'full' | 'signin' | 'prob
 export const account = signal<string | undefined>(undefined)
 export const status = signal<Status>('off')
 export const lastDone = signal(0)
+/** There are expenses, but new ones are not being copied online, and only you can change that. */
+export const unsafe = () => demo === null && store.table.size > 0 && (account.value === undefined || status.value === 'signin' || status.value === 'problem')
 
 const flag = `${space}.account`
 const signedIn = () => { try { return localStorage.getItem(flag) } catch { return null } }

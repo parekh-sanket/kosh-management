@@ -120,6 +120,8 @@ Your expenses are on your phone. **Deleting the app deletes them**, so do one of
 
 ## Common questions
 
+**Can the iPhone delete my expenses by itself?** Safari's 7-day clean-up skips apps on the Home Screen. An iPhone that is almost full can still remove data, and deleting the app removes it too. Sign in with Google, and there is always a copy to get back. A red dot on the Settings button means new expenses are not being copied online.
+
 **Do I have to add it to the Home Screen again after an update?** No. A new version is fetched by itself while you are online, and is there the next time you open the app. Your expenses stay as they are.
 
 **I deleted the app. Are my expenses gone?** Not if you had signed in. Open the app, tap **Used Kosh before?** on Home, and sign in with the same Google account.
