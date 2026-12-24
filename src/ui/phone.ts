@@ -32,6 +32,9 @@ export function startPhone() {
   }
   fit()
   addEventListener('resize', fit); view?.addEventListener('resize', fit); view?.addEventListener('scroll', () => { if (scrollY) scrollTo(0, 0) })
+  // After the keyboard, an iPhone can leave the page moved up a little.
+  addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches('input')) { scrollTo(0, 0); fit() } }, 350))
+  setTimeout(() => { if ((navigator as { standalone?: boolean }).standalone && screen.height - innerHeight > 20) store.log('problem', `Black strip: ${innerHeight} of ${screen.height}, top ${probe.offsetHeight}`) }, 3000)
   // Without this, an iPhone does not show that something is being pressed.
   document.addEventListener('touchstart', () => {}, { passive: true })
   for (const kind of ['gesturestart', 'dblclick']) document.addEventListener(kind, e => e.preventDefault())

@@ -14,7 +14,7 @@ self.addEventListener('install', e => { e.waitUntil(caches.open(NAME).then(c => 
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(all => Promise.all(all.filter(n => n.startsWith('app-') && n !== NAME).map(n => caches.delete(n)))).then(() => self.clients.claim())) })
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url)
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/__/')) return
   e.respondWith(caches.open(NAME).then(c => c.match(e.request.mode === 'navigate' ? './' : e.request, { ignoreSearch: true, ignoreVary: true })).then(found => found || fetch(e.request)))
 })
 ` })

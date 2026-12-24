@@ -4,3 +4,10 @@
   publish = "dist"
 [build.environment]
   NODE_VERSION = "24"
+
+# Signing in on an iPhone only works when Firebase's part of it comes from this same address.
+[[redirects]]
+  from = "/__/auth/*"
+  to = "https://kosh-management.firebaseapp.com/__/auth/:splat"
+  status = 200
+  force = true

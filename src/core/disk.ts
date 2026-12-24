@@ -78,6 +78,10 @@ export class PhoneDisk implements Disk {
   }
 
   async load(): Promise<Saved | undefined> {
+    // Also when the phone had closed the connection while the app was away.
+    try { return await this.read() } catch { this.opening = undefined; return this.read() }
+  }
+  private async read(): Promise<Saved | undefined> {
     const tx = (await this.db()).transaction(['lists', 'months', 'deletions'])
     const [lists, months, deletions] = await Promise.all([done(tx.objectStore('lists').get('now')), done(tx.objectStore('months').getAll()), done(tx.objectStore('deletions').getAll())])
     if (lists) return { ...lists, rows: (months as Row[][]).flat(), deletions }

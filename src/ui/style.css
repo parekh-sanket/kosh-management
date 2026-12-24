@@ -24,6 +24,8 @@
 }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; overflow: hidden; background: var(--background); overscroll-behavior: none; }
+/* An iPhone opens a Home Screen app too short, by the height of the clock, and leaves a black strip at the bottom. It only makes it full size for a page that is as high as the whole screen. */
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; } }
 body {
   font: 400 15px/1.2 -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif;
   color: var(--ink); -webkit-text-size-adjust: 100%;

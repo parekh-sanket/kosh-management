@@ -168,8 +168,12 @@ function Account({ back, close }: PageProps) {
 /** Hands a file to the phone, which asks where to keep it. A computer puts it with the downloads. */
 async function hand(text: string, name: string, end: string, type: string) {
   const day = new Date(), two = (n: number) => String(n).padStart(2, '0'), file = new File([text], `${name} ${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}.${end}`, { type })
-  if (touch && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); return } catch (e) { if ((e as Error).name === 'AbortError') return }
+  if (touch && navigator.canShare) {
+    // Some phones only pass on plain text. Never a download here: it opens on top of a Home Screen app, without a way back.
+    const send = [file, new File([text], `${file.name}.txt`, { type: 'text/plain' })].find(f => navigator.canShare({ files: [f] }))
+    try { if (!send) throw new Error('No way to share a file'); await navigator.share({ files: [send] }) }
+    catch (e) { if ((e as Error).name !== 'AbortError') { store.log('problem', `Share: ${e}`); tell('Could not share the file', 'Please try again.') } }
+    return
   }
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file); link.download = file.name; link.click()
@@ -193,6 +197,6 @@ function Backup({ back, close }: PageProps) {
     <Group title="Export" rows={[<Item icon="table" color={0xFFDF8C} title="Export for Excel" detail="All expenses as a CSV file" onClick={() => { void hand(spreadsheet(store), 'Expenses', 'csv', 'text/csv') }} />]} />
     <Group title="If something looks wrong" rows={[<Item icon="history" color={0xC5B4FF} title="Save the activity log" detail="Every change, without your notes" onClick={async () => hand(await store.readLog().catch(() => ''), 'Expenses log', 'txt', 'text/plain')} />]} />
     <span class="small m" style={{ padding: '0 12px' }}>{account.value === undefined ? 'Your data is only on this phone. Deleting the app deletes it, so save a backup now and then.' : 'Restoring a backup also changes the copy online.'}{demo !== null && ' This is made-up data for trying the app.'}</span>
-    <input ref={input} type="file" accept=".json,application/json" hidden onChange={e => { const el = e.currentTarget; void read(el.files?.[0]); el.value = '' }} />
+    <input ref={input} type="file" accept=".json,.txt,application/json,text/plain" hidden onChange={e => { const el = e.currentTarget; void read(el.files?.[0]); el.value = '' }} />
   </div></Scroll>
 }

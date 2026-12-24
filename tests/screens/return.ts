@@ -26,4 +26,12 @@ await step(p, 'never signed in', async () => {
   await wipe(['expenses', 'expenses-sync']); await p.run('localStorage.clear();sessionStorage.clear()'); await p.reload(); await p.wait(1000)
   await p.tap('Food', 700); await p.tap('9', 60); await p.tap('Done', 900); ok('warns after the first expense', await dot()); await p.wait(5500); await p.tap('Settings', 700); { const t = await text(); ok('Settings says it first', t.includes('No copy online yet') && t.indexOf('No copy online yet') < t.indexOf('Appearance')) }; await p.snap(S + 'unsafe-settings.png')
 })
+await step(p, 'inside the app, like on an iPhone', async () => {
+  await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `Object.assign(window.fakeGoogle,{inside:true,enter:()=>{sessionStorage.setItem('fake',sessionStorage.getItem('nobody')?'':'ann');location.reload();return new Promise(()=>{})},arrived:()=>window.fakeGoogle.current()})` })
+  await p.run("sessionStorage.setItem('nobody','1')"); await p.reload(); await p.wait(800)
+  const enter = async () => { await p.tap('Settings', 700); await p.tap('Google account', 800); await p.tap('Continue with Google', 2500) }
+  await enter(); ok('says when it did not work', /Not signed in yet/.test(await text())); await p.tap('OK', 600)
+  await p.run("sessionStorage.removeItem('nobody')"); await enter(); ok('signed in after coming back', /Signed in/.test(await text()) && /₹\s*259/.test(await text()), (await text()).slice(-400)); await p.tap('OK', 600); await p.wait(1500)
+  ok('no warning any more', !await dot()); await p.reload(); await p.wait(1500); ok('says it only once', !/Signed in/.test(await text()))
+})
 console.log('R problems:', p.problems.join('\n')); await p.close(); process.exit()

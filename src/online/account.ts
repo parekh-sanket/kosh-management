@@ -34,12 +34,14 @@ const open = () => place ??= new Promise<IDBDatabase>((ok, no) => {
   r.onsuccess = () => { r.result.onclose = () => { place = undefined }; ok(r.result) }
   r.onerror = () => { place = undefined; no(r.error) }
 })
-const readState = async () => { const r = (await open()).transaction('state').objectStore('state').get('now'); return new Promise<SyncState | undefined>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) }) }
-const writeState = async (s: SyncState) => { const tx = (await open()).transaction('state', 'readwrite'); tx.objectStore('state').put(s, 'now'); return new Promise<void>((ok, no) => { tx.oncomplete = () => ok(); tx.onabort = () => no(tx.error) }) }
+/** Once more with a new connection when the phone had closed it while the app was away. */
+const twice = async <T>(work: (db: IDBDatabase) => Promise<T>) => { try { return await work(await open()) } catch { place = undefined; return work(await open()) } }
+const readState = () => twice(db => new Promise<SyncState | undefined>((ok, no) => { const r = db.transaction('state').objectStore('state').get('now'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) }))
+const writeState = (s: SyncState) => twice(db => new Promise<void>((ok, no) => { const tx = db.transaction('state', 'readwrite'); tx.objectStore('state').put(s, 'now'); tx.oncomplete = () => ok(); tx.onabort = () => no(tx.error) }))
 
 // MARK: Signing in
 
-interface Google { current(): Promise<Person | undefined>; enter(): Promise<Person>; leave(): Promise<void> }
+interface Google { current(): Promise<Person | undefined>; enter(): Promise<Person>; leave(): Promise<void>; inside?: boolean; arrived?(): Promise<Person | undefined> }
 let google: Promise<Google> | undefined
 /** Loaded before the button is tapped, because an iPhone only opens Google's page straight after a tap. */
 export const prepare = () => google ??= (import.meta.env.DEV && (window as { fakeGoogle?: Google }).fakeGoogle ? Promise.resolve((window as { fakeGoogle?: Google }).fakeGoogle!) : import('./google.ts')).catch(e => { google = undefined; throw e })
@@ -50,16 +52,35 @@ export const getReady = () => { void prepare().then(g => { ready = g; ready$.val
 const count = (n: number) => n === 1 ? '1 change' : `${n} changes`
 export async function signIn() {
   if (!ready) { getReady(); tell('No internet', 'You need internet to sign in the first time.'); return }
-  let person: Person
-  try { person = await ready.enter() } catch (e) {
-    const code = (e as { code?: string }).code ?? ''
-    if (/popup-closed|cancelled-popup|user-cancelled/.test(code)) return
-    store.log('problem', `Sign in: ${code || e}`)
-    tell('Could not sign in', code.includes('network') ? 'Check your internet and try again.' : code.includes('unauthorized-domain') ? 'This web address is not allowed in Firebase yet.' : code.includes('blocked') ? 'The Google page was blocked. Allow pop-ups and try again.' : `Please try again. (${code || (e as Error).message})`)
-    return
-  }
+  try {
+    // The app makes way for Google's page, and starts again afterwards.
+    if (ready.inside) { await store.settled(); left(true) }
+    await arrive(await ready.enter())
+  } catch (e) { refused(e) }
+}
+const leaving = `${space}.leaving`
+const left = (on: boolean) => { try { if (on) localStorage.setItem(leaving, String(Date.now())); else localStorage.removeItem(leaving) } catch { /* Then it has to be tapped again. */ } }
+const wasLeft = () => { try { return Date.now() - Number(localStorage.getItem(leaving) ?? 0) < 900_000 } catch { return false } }
+/** The app started again after Google's page. */
+async function comeBack() {
+  left(false)
+  try {
+    const google = ready = await prepare(), person = await google.arrived?.()
+    if (!person) { store.log('problem', 'Sign in: came back without an account'); tell('Not signed in yet', 'Please try again in Settings, under Google account.'); return }
+    if (await arrive(person)) tell('Signed in', 'Your expenses are now copied online by themselves.')
+  } catch (e) { refused(e) } finally { void syncNow() }
+}
+function refused(e: unknown) {
+  left(false)
+  const code = (e as { code?: string }).code ?? ''
+  if (/popup-closed|cancelled-popup|user-cancelled/.test(code)) return
+  store.log('problem', `Sign in: ${code || e}`)
+  tell('Could not sign in', code.includes('network') ? 'Check your internet and try again.' : code.includes('unauthorized-domain') ? 'This web address is not allowed in Firebase yet.' : code.includes('blocked') ? 'The Google page was blocked. Allow pop-ups and try again.' : `Please try again. (${code || (e as Error).message})`)
+}
+/** True when it goes on at once, without a question. */
+async function arrive(person: Person) {
   const state = await readState()
-  if (!state || state.uid === person.uid) { begin(person); return }
+  if (!state || state.uid === person.uid) { begin(person); return true }
   // Every account has its own expenses, so another one never mixes with what is here.
   const { items } = waiting(store, state)
   question.value = {
@@ -67,6 +88,7 @@ export async function signIn() {
     text: `This phone shows the expenses of ${state.email}. ${items.length ? `${count(items.length)} not copied online yet will be lost. Save a backup first.` : 'They are safe online, and come back when you sign in with that account.'}`,
     buttons: [{ name: 'Cancel', run: () => { void ready!.leave() } }, { name: 'Change', red: items.length > 0, run: () => { void change(person) } }],
   }
+  return false
 }
 async function change(person: Person) {
   try {
@@ -145,6 +167,8 @@ export function startAccount() {
   addEventListener('online', () => { misses = 0; void syncNow() })
   addEventListener('offline', () => { if (account.value !== undefined) status.value = 'offline' })
   document.addEventListener('visibilitychange', () => { if (document.hidden || Date.now() - lastDone.value > 30_000) void syncNow() })
+  if (wasLeft()) { void comeBack(); return }
+  left(false)
   // The app opens first, then looks for changes.
   if (email !== null) setTimeout(() => { void syncNow() }, 1_200)
 }
