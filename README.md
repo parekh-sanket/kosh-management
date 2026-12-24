@@ -62,7 +62,3 @@ npm run dev
 Open <http://127.0.0.1:5180/?demo> to see it with six months of made-up expenses.
 
 Made with [Preact](https://preactjs.com), TypeScript and [Vite](https://vite.dev). The copy online uses [Firebase](https://firebase.google.com) on its free plan.
-
-## Licence
-
-[MIT](LICENSE). Use it, change it and share it.
