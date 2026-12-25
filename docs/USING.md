@@ -122,7 +122,8 @@ Your expenses are on your phone. **Deleting the app deletes them**, so do one of
 
 - **A new amount never changes the past.** Open a budget, type the new amount and save. It counts from this month on, and the months before keep the amount they had.
 - **From** picks another month to start in, also one that is still to come.
-- **Until** ends it, or makes it count for one month only. After that, the earlier amount comes back.
+- **Until** with a new amount makes that amount count only so long. After that, the earlier amount comes back.
+- **Until** with the amount unchanged ends the budget after that month.
 - **Own dates** is a budget for exact days, such as a trip from 10 to 25 January. It counts once.
 - What starts later is under **Coming up** on the Budgets page, and what is over is under **Finished**.
 - The bin offers to **stop** a budget, which keeps it for earlier months, or to delete everything.

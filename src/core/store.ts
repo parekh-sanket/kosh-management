@@ -5,7 +5,7 @@ import { money } from './money.ts'
 import {
   freshLists, newIcon, newID, nouns, type Budget, type Category, type Choice, type Expense, type Item, type Lists, type ListName, type Query,
 } from './model.ts'
-import { amountIn, budgetRange, dayStart, inForce, lengthName, monthNumber, sameBudget, withAmount } from './plan.ts'
+import { amountIn, budgetRange, countsAfter, inForce, lengthName, monthNumber, monthStart, sameBudget, sameKind, withAmount } from './plan.ts'
 import { Table, type Row } from './table.ts'
 import { warning, type Warning } from './insights.ts'
 
@@ -330,20 +330,26 @@ export class Store {
    * For its own dates, `from` and `until` do not count.
    */
   planBudget(b: Budget, paise: number, from: number, until: number | undefined, now = Date.now()): boolean {
-    const old = this.data.budgets.find(o => o.id === b.id), change = old && old.period !== b.period
-    // Another length is another budget. The old one stays for the months before.
+    const old = this.data.budgets.find(o => o.id === b.id), change = !!old && !sameKind(old, b)
+    // Another length, person or category is another budget. The old one stays for the other months.
     const next: Budget = change ? { ...b, id: newID() } : b, { amounts: _, first, last, ...rest } = next
     const others = this.data.budgets.filter(o => o.id !== b.id), twin = next.period ? others.find(o => sameBudget(o, next)) : undefined
-    let made: Budget | undefined
+    let made: Budget | undefined, rests: Budget | undefined
     if (!next.period) { made = { ...rest, paise, first: first!, last: last! }; if (others.some(o => sameBudget(o, made!))) return this.budgetExists(made) }
     else if (twin) {
       // One that ended earlier goes on, instead of a second one beside it.
       const end = until ?? Infinity, busy = amountIn(twin, from) > 0 || !!twin.amounts?.some(s => s.from > from && s.from < end && s.paise > 0)
       if (busy || old && !change) return this.budgetExists(next)
       made = withAmount(twin, false, from, until, paise)
-    } else made = withAmount({ ...rest, paise, ...(old?.amounts && !change ? { amounts: old.amounts } : old && !change ? { paise: old.paise } : {}) }, !old || !!change, from, until, paise)
+    } else made = withAmount({ ...rest, paise, ...(old?.amounts && !change ? { amounts: old.amounts } : old && !change ? { paise: old.paise } : {}) }, !old || change, from, until, paise)
     if (!made) return false
-    const stop = Math.max(monthNumber(now), next.period ? from : monthNumber(dayStart(first!))), rests = change && old.period ? withAmount(old, false, stop, undefined, 0) : undefined
+    if (change && old.period) {
+      // Own dates come beside one that repeats. A longer block began before this month: until now the old one counted.
+      const stop = old.period === next.period ? from : Math.max(monthNumber(now), from)
+      rests = next.period ? withAmount(old, false, stop, until, 0) : old
+      // Without expenses before it, there is no past to keep it for.
+      if (rests && !countsAfter(rests, stop) && (this.firstDate === undefined || this.firstDate >= monthStart(stop))) rests = undefined
+    } else if (change && next.period && budgetRange(old, now).to <= now) rests = old
     return this.putBudgets('Saved', made, change ? [old.id] : [], rests ? [rests, made] : [made])
   }
   /** Ends a budget from a month on. What it was before stays. */

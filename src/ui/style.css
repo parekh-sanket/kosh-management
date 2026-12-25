@@ -176,3 +176,5 @@ svg { display: block; flex: none; }
 /* The months above the keypad: as tall as on the iPhone 15 Pro, less on a lower screen. */
 .limit-bars { height: clamp(0px, 34px - (852px - 100dvh), 34px); }
 .desk .limit-bars { height: 34px; }
+/* On a small phone the keypad needs the room. */
+@media (max-height: 760px) { .past { display: none !important; } .desk .past { display: block !important; } }

@@ -47,8 +47,14 @@ export function endedAt(b: Budget, now: number): number | undefined {
   if (inForce(b, now) || nextChange(b, now)) return undefined
   return b.period ? monthStart(b.amounts!.at(-1)!.from) - 1 : budgetRange(b, now).to - 1
 }
-/** Two of the same kind for the same person and category cannot both count. */
-export const sameBudget = (a: Budget, b: Budget) => a.person === b.person && a.categoryID === b.categoryID && a.period === b.period && (a.period !== 0 || a.first! <= b.last! && b.first! <= a.last!)
+/** Whether it counts in this month or a later one. */
+export const countsAfter = (b: Budget, month: number) => amountIn(b, month) > 0 || !!b.amounts?.some(s => s.from > month && s.paise > 0)
+/** The month its amount changes next after this one, or nothing. */
+export const stepAfter = (b: Budget, month: number) => b.amounts?.find(s => s.from > month)?.from
+/** For the same person, category and length. */
+export const sameKind = (a: Budget, b: Budget) => a.person === b.person && a.categoryID === b.categoryID && a.period === b.period
+/** Two of the same kind cannot both count. */
+export const sameBudget = (a: Budget, b: Budget) => sameKind(a, b) && (a.period !== 0 || a.first! <= b.last! && b.first! <= a.last!)
 
 /** Whether what came from a file or from online is a budget the app can count with. */
 export function goodBudget(v: unknown): v is Budget {
