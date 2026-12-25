@@ -18,7 +18,7 @@ export { grey }
 
 export type Look = 'Light' | 'Dark' | 'Auto'
 /** What is on screen now, whatever was chosen. */
-export const isDark = signal(true)
+export const isDark = /* @__PURE__ */ signal(true)
 
 // MARK: The soft light behind each page. Glass needs something behind it. It is painted once and stays
 // still, so it costs nothing while you use the app.
@@ -57,6 +57,7 @@ function paint(hex: number | undefined, dark: boolean): ImageData {
   painted.set(key, image)
   return image
 }
+export { paint as paintGlow, W as glowWidth, H as glowHeight }
 export function useGlow(hex: number | undefined) {
   const canvas = useRef<HTMLCanvasElement>(null), dark = isDark.value
   useEffect(() => { canvas.current!.width = W; canvas.current!.height = H; canvas.current!.getContext('2d')!.putImageData(paint(hex, dark), 0, 0) }, [hex, dark])

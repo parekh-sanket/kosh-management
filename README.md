@@ -48,6 +48,19 @@ There is no App Store and nothing to pay. On a computer the app is shown as an i
 | [Run your own](docs/SETUP.md) | From downloading the code to your own live app, step by step |
 | [How it works](docs/HOW-IT-WORKS.md) | Storage, the copy online, security and tests, for developers |
 
+## Build with Claude
+
+This project comes with skills that teach [Claude](https://claude.com) how it is made, so what you add looks and works like the rest.
+
+| Skill | What it knows |
+|---|---|
+| [kosh-icons](.claude/skills/kosh-icons/SKILL.md) | How every icon is drawn, with a tool that checks and shows a new one |
+| [kosh-design](.claude/skills/kosh-design/SKILL.md) | The theme: colours, text, glass, movement, and every component |
+| [kosh-contribute](.claude/skills/kosh-contribute/SKILL.md) | Setting up, the rules, testing, and sending your change |
+
+- **Claude Code:** clone this project and start `claude` in its folder. The skills are there by themselves. Try: *"Draw a Kosh icon for a helmet"*.
+- **claude.ai:** run `npm run skills`. It makes a ZIP of each skill in `skill-zips`, with a copy of the code it needs. Add the ones you want where your account has its skills. Each person adds their own.
+
 ## Try it on your computer
 
 You need [Node](https://nodejs.org) 24.

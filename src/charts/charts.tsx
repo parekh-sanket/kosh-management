@@ -7,9 +7,10 @@ import { hexOf, type CategoryTotal } from '../core/model.ts'
 import { forecast, money, shortMoney } from '../core/money.ts'
 import { boxOf, panel, store } from '../ui/app.ts'
 import { MonthDropdown, MonthGrid, useHoldForMonth, type MonthChoice } from '../ui/dropdown.tsx'
-import { Pour, wave } from '../ui/liquid.tsx'
+import { Pour } from '../ui/liquid.tsx'
 import { Button, Card, CategoryIcon, Chevron, cx, fit, Segments, ShowAll, Sign } from '../ui/parts.tsx'
 import { colour, ink, isDark, see } from '../ui/theme.ts'
+import { wave } from '../ui/wave.ts'
 
 /** Slides a finger across a chart. Mostly sideways: up and down still scrolls the page. `at` gets a part from 0 to 1. */
 function useAcross(at: (part: number, tap: boolean) => void) {

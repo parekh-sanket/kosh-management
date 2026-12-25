@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060607">
+<title>Water tracker</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<div id="app">
+  <canvas class="glow" id="glow" aria-hidden="true"></canvas>
+  <main class="page">
+    <header class="head col"><h1 class="display b">Water</h1><span class="m" id="date"></span></header>
+    <div class="scroll body col">
+      <section class="glass card goal" aria-label="Today's goal">
+        <span class="pour" id="pour" aria-hidden="true"></span>
+        <div class="col goal-words">
+          <div class="row"><span id="goal-icon"></span><span class="col grow"><span class="b one">Today</span><span class="small m one">Goal 2,500 ml</span></span></div>
+          <span class="grow"></span>
+          <span class="small soft s80" id="word">Left</span>
+          <span class="b" id="left"></span>
+          <span class="small soft s80" id="drunk"></span>
+        </div>
+      </section>
+      <div class="grid2 drinks" id="drinks" role="group" aria-label="Drinks"></div>
+    </div>
+    <footer class="foot"><button type="button" class="press frost pill b heading main" id="add"><span class="pill one"></span></button></footer>
+  </main>
+</div>
+<script src="kosh.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

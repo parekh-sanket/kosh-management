@@ -1,0 +1,21 @@
+/* Only where things go. Colours, glass and text sizes come from style.css. */
+h1 { font-weight: inherit; }
+h1.b { font-weight: 510; }
+.head { flex: none; gap: 3px; padding: calc(var(--top) + 18px) 18px 14px; }
+.body { gap: 10px; padding: 1px 16px 8px; }
+.goal { flex: 1 0 236px; max-height: 380px; overflow: hidden; display: flex; }
+.goal-words { flex: 1; min-width: 0; padding: 18px; white-space: nowrap; }
+.goal-words > .row { gap: 11px; }
+.goal-words > .row > .col { gap: 1px; }
+#left { font-size: 42px; line-height: 1.19; letter-spacing: -.84px; }
+#left .m { font-size: .5em; letter-spacing: 0; margin-left: .25em; }
+.drinks { flex: none; gap: 10px; }
+.drink { min-width: 0; height: 132px; padding: 14px; display: flex; flex-direction: column; align-items: flex-start; }
+.drink > span { max-width: 100%; }
+.foot { flex: none; padding: 6px 16px calc(max(var(--bottom), 14px) + 6px); }
+.main { width: 100%; height: 58px; }
+.main > span { position: absolute; inset: 2px; padding: 0 16px; background: color-mix(in srgb, var(--ink) 92%, transparent); color: var(--background); }
+@media (max-height: 760px) { .drink { height: 116px; } .goal { flex-basis: 200px; } }
+/* Two things style.css leaves open: the liquid takes the card's smooth corners, and a chosen glass card has one rim, not two. */
+.card > .pour { corner-shape: inherit; }
+.lit.glass::after { display: none; }

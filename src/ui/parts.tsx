@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { choiceIcon, grey, hexOf, shortened, type Category, type Choice } from '../core/model.ts'
 import { money } from '../core/money.ts'
 import { store, twice } from './app.ts'
-import { art, signs } from './art.ts'
+import { art, path, signs } from './art.ts'
 import { colour, ink, see, useGlow } from './theme.ts'
 
 // The small pieces every page is made of. Each thing exists once.
@@ -15,23 +15,6 @@ type Style = CSSProperties
 export const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
 // MARK: Icons
-
-/** Turns a drawing into the path of an SVG. */
-const paths = new Map<string, string>()
-function path(text: string) {
-  const known = paths.get(text)
-  if (known !== undefined) return known
-  const words = text.split(' '), n = () => Number(words.shift())
-  let d = ''
-  while (words.length) {
-    const step = words.shift()!
-    if (step === 'O') { const x = n(), y = n(), r = n(); d += `M${x + r} ${y}a${r} ${r} 0 1 1 ${-2 * r} 0a${r} ${r} 0 1 1 ${2 * r} 0Z` }
-    else if (step === 'R') { const x = n(), y = n(), w = n(), h = n(), r = Math.min(n(), w / 2, h / 2), a = (dx: number, dy: number) => `a${r} ${r} 0 0 1 ${dx} ${dy}`; d += `M${x + r} ${y}h${w - 2 * r}${a(r, r)}v${h - 2 * r}${a(-r, r)}h${2 * r - w}${a(-r, -r)}v${2 * r - h}${a(r, -r)}Z` }
-    else d += step === 'Z' ? 'Z' : step + words.splice(0, step === 'C' ? 6 : 2).join(' ')
-  }
-  paths.set(text, d)
-  return d
-}
 
 /** The colour behind an icon runs out towards the bottom right, like light. Each colour is made once. */
 const paints = new Map<string, string>()

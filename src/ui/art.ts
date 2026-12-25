@@ -160,3 +160,20 @@ export const signs: Record<string, string> = {
   alert: 'M 12 4 L 12 14 M 12 19 L 12 19.2',
   sliders: 'M 4 6.5 L 20 6.5 M 4 12 L 20 12 M 4 17.5 L 20 17.5 M 8 4.5 L 8 8.5 M 15.5 10 L 15.5 14 M 10 15.5 L 10 19.5',
 }
+
+/** Turns a drawing into the path of an SVG. */
+const paths = new Map<string, string>()
+export function path(text: string) {
+  const known = paths.get(text)
+  if (known !== undefined) return known
+  const words = text.split(' '), n = () => Number(words.shift())
+  let d = ''
+  while (words.length) {
+    const step = words.shift()!
+    if (step === 'O') { const x = n(), y = n(), r = n(); d += `M${x + r} ${y}a${r} ${r} 0 1 1 ${-2 * r} 0a${r} ${r} 0 1 1 ${2 * r} 0Z` }
+    else if (step === 'R') { const x = n(), y = n(), w = n(), h = n(), r = Math.min(n(), w / 2, h / 2), a = (dx: number, dy: number) => `a${r} ${r} 0 0 1 ${dx} ${dy}`; d += `M${x + r} ${y}h${w - 2 * r}${a(r, r)}v${h - 2 * r}${a(-r, r)}h${2 * r - w}${a(-r, -r)}v${2 * r - h}${a(r, -r)}Z` }
+    else d += step === 'Z' ? 'Z' : step + words.splice(0, step === 'C' ? 6 : 2).join(' ')
+  }
+  paths.set(text, d)
+  return d
+}
