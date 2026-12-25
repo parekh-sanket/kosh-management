@@ -37,4 +37,6 @@ Take the numbers from the tables in SKILL.md: colours, text sizes, corners and s
 
 ## What to change
 
+The code is under the Apache License 2.0: put a copy of `LICENSE` and `NOTICE` from the Kosh project with what you copy, and say what you changed.
+
 Give the new app its own name and app icon. "Kosh Management" and the glass ball with the rupee sign belong to this app.

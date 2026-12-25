@@ -42,6 +42,7 @@ rmSync(to, { recursive: true, force: true }); mkdirSync(to)
 for (const name of readdirSync(from).filter(f => !f.startsWith('.'))) {
   const own = filesIn(join(from, name)).map((f): [string, Buffer] => [f.slice(from.length + 1).replaceAll('\\', '/'), readFileSync(f)])
   const copied = [...new Set(source[name] ?? [])].map((f): [string, Buffer] => [`${name}/source/${f}`, readFileSync(f)])
+  own.push(...['LICENSE', 'NOTICE'].map((f): [string, Buffer] => [`${name}/${f}`, readFileSync(f)]))
   const starter = name === 'kosh-design' ? look.map(([f, data]): [string, Buffer] => [`${name}/assets/starter/${f}`, data]) : []
   writeFileSync(join(to, `${name}.zip`), zip([...own, ...starter, ...copied]))
   console.log(`${to}/${name}.zip`)

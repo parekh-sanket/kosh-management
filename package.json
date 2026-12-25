@@ -1,6 +1,7 @@
 {
   "name": "kosh-management",
   "description": "A free expense manager app for the iPhone that works without internet",
+  "license": "Apache-2.0",
   "private": true,
   "version": "1.0.0",
   "type": "module",

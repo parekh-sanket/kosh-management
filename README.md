@@ -75,3 +75,7 @@ npm run dev
 Open <http://127.0.0.1:5180/?demo> to see it with six months of made-up expenses.
 
 Made with [Preact](https://preactjs.com), TypeScript and [Vite](https://vite.dev). The copy online uses [Firebase](https://firebase.google.com) on its free plan.
+
+## Licence
+
+Copyright 2026 Sanket Parekh. Free to use, change and share under the [Apache License 2.0](LICENSE). Keep the licence and the [notice](NOTICE) with it, and say which files you changed. The licence does not cover the name Kosh Management as a brand, so please give your own version its own name and icon.

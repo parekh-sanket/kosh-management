@@ -68,6 +68,7 @@ Say what was really checked. A computer that looks like an iPhone is not an iPho
 1. Fork the project, and make a branch with a short name.
 2. One subject for each pull request. Everything pushed to `main` goes live by itself, so nobody works in `main` directly.
 3. In the pull request: what changes for the user, how it was checked, and pictures of the screen before and after.
-4. Ask the owner first for something big, or when it changes how the app looks everywhere.
+4. What you send in is shared under the same licence as the project, Apache 2.0. Only send what you made yourself or may share.
+5. Ask the owner first for something big, or when it changes how the app looks everywhere.
 
 Found a security problem? Do not write the details in public. Open an issue that only asks how to send them.
