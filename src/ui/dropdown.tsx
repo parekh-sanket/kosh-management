@@ -74,23 +74,23 @@ export function MonthGrid({ month, week, cell }: { month: number; week?: number;
     {Array.from({ length: all }, (_, i) => { const day = i - blanks; return day < 0 || day >= count ? <span key={`e${i}`} style={{ height: week ?? 1 }} /> : cell(addDays(start, day), day + 1) })}
   </div>
 }
-/** Picks a day up to today. A dot marks the days on which this person, or anyone, spent something. */
-function CalendarPicker({ date, person, onPick }: { date: number; person: string | undefined; onPick: (at: number) => void }) {
-  const [month, setMonth] = useState(monthRange(date).from), now = Date.now(), latest = month === monthRange(now).from
+/** Picks a day up to today, or with `after` any day from that one on. A dot marks the days on which this person, or anyone, spent something. */
+function CalendarPicker({ date, person, onPick, after }: { date: number; person: string | undefined; onPick: (at: number) => void; after?: number | undefined }) {
+  const [month, setMonth] = useState(monthRange(date).from), now = Date.now(), latest = after === undefined && month === monthRange(now).from
   const spent = store.bars(person ? { person } : {}, monthRange(month), 'day')
   const step = (sign: string, name: string, by: number, off = false) => <Button label={name} disabled={off} class="circle" style={{ width: 44, height: 44, opacity: off ? .25 : 1 }} onClick={() => setMonth(addMonths(month, by))}><Sign name={sign} size={15} weight={2} /></Button>
   return <div class="col" style={{ gap: 10, padding: 4 }}>
     <div class="row"><span class="b grow" style={{ paddingLeft: 8 }}>{monthYear(month)}</span>{step('left', 'Previous month', -1)}{step('right', 'Next month', 1, latest)}</div>
     <MonthGrid month={month} week={42} cell={(at, day) => {
-      const on = sameDay(at, date), today = sameDay(at, now), future = at > now
+      const on = sameDay(at, date), today = sameDay(at, now), future = after === undefined ? at > now : at < after
       return <Button key={day} disabled={future} aria-pressed={on} class="small b center" style={{ height: 42, borderRadius: 14, position: 'relative', color: on ? 'var(--background)' : future ? 'color-mix(in srgb, var(--muted) 45%, transparent)' : 'var(--ink)', background: on ? 'var(--ink)' : future ? 'none' : 'color-mix(in srgb, var(--ink) 5%, transparent)', boxShadow: today && !on ? 'inset 0 0 0 2px var(--ink)' : 'none' }} onClick={() => onPick(movedTo(date, at))}>
         {day}{spent[day - 1]! > 0 && <span style={{ position: 'absolute', bottom: 5, left: '50%', marginLeft: -2, width: 4, height: 4, borderRadius: 2, background: 'currentColor' }} />}
       </Button>
     }} />
   </div>
 }
-export const DateDropdown = ({ date, person, onPick, height = 44, style }: { date: number; person: string | undefined; onPick: (at: number) => void; height?: number; style?: object }) =>
-  <DropdownButton width={320} class="glass pill" style={{ ...pillStyle(height, true), ...style }} label={open => <PillWords title={shortDayTitle(date)} open={open} />} draw={close => <CalendarPicker date={date} person={person} onPick={at => { onPick(at); close() }} />} />
+export const DateDropdown = ({ date, person, onPick, height = 44, style, after, title, name }: { date: number; person: string | undefined; onPick: (at: number) => void; height?: number; style?: object; after?: number; title?: string; name?: string }) =>
+  <DropdownButton width={320} {...(name ? { name } : {})} class="glass pill" style={{ ...pillStyle(height, true), ...style }} label={open => <PillWords title={title ?? shortDayTitle(date)} open={open} />} draw={close => <CalendarPicker after={after} date={date} person={person} onPick={at => { onPick(at); close() }} />} />
 
 /** What the month picker needs to know, for a chart where the month can be changed. */
 export interface MonthChoice { person: string | undefined; categoryID: string | undefined; off?: number; selected: number | undefined; pick: (month: number) => void }

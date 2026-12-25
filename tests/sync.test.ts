@@ -108,7 +108,7 @@ test('three phones doing anything at any time end up the same', async () => {
     all[0]!.store.save(spend(all[0]!.store, 1)); await all[0]!.sync()
     for (let i = 0; i < 160; i++) {
       const p = one(all), s = p.store, rows = s.table.all, person = one(s.active('people')).id, own = s.categoriesFor(person)
-      switch (random(12)) {
+      switch (random(13)) {
         case 0: case 1: case 2: if (own.length) s.save(spend(s, 1 + random(500), { person, categoryID: one(own).id, payment: one(s.active('payments')).id, date: Date.now() - random(90) * 864e5 })); break
         case 3: if (rows.length) s.save({ ...one(rows), paise: 100 + random(9000) }); break
         case 4: if (rows.length) s.delete(one(rows)); break
@@ -116,7 +116,8 @@ test('three phones doing anything at any time end up the same', async () => {
         case 6: s.saveItem(one(['categories', 'people', 'payments'] as const), { id: newID(), name: 'N' + random(8), icon: 'bag', archived: false, people: [] } as never); break
         case 7: { const kind = one(['categories', 'people', 'payments'] as const); s.removeItem(kind, one(s.active(kind))); break }
         case 8: s.saveBudget({ id: newID(), paise: 100 + random(9999), period: 1, ...(random(2) ? { person } : {}), ...(random(2) && own.length ? { categoryID: one(own).id } : {}) }); break
-        case 9: if (s.data.budgets.length) s.deleteBudget(one(s.data.budgets)); break
+        case 9: if (s.data.budgets.length && random(3)) { const b = one(s.data.budgets), from = 24300 + random(20); s.planBudget(b, 100 + random(9999), from, random(2) ? from + b.period + random(5) : undefined) } else if (random(2)) s.planBudget({ id: newID(), paise: 0, period: 0, first: 20270101 + random(14), last: 20270115 + random(14), person }, 500, 0, undefined); break
+        case 12: if (s.data.budgets.length) s.deleteBudget(one(s.data.budgets)); break
         case 10: s.arrange(person, [...own].sort(() => random(3) - 1)); break
         case 11: s.reorder('categories', [...s.active('categories')].reverse())
       }

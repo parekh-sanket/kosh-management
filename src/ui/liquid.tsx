@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef } from 'preact/hooks'
 import { wideMonth } from '../core/dates.ts'
 import { budgetPace, warning, type CardBudget } from '../core/insights.ts'
-import { hexOf, periodTitle, type Budget } from '../core/model.ts'
+import { hexOf, type Budget } from '../core/model.ts'
+import { lengthName } from '../core/plan.ts'
 import { money, shortMoney, whole } from '../core/money.ts'
 import { settings, store } from './app.ts'
 import { dash, glide } from './motion.ts'
@@ -95,7 +96,7 @@ export function BudgetGlass({ budget: b, wide, pour, now }: { budget: Budget; wi
     <div class="col" style={{ height: h, padding: wide ? 18 : 14, gap: wide ? 0 : 1, position: 'relative', whiteSpace: 'nowrap', textAlign: 'left' }}>
       {wide ? <>
         <div class="row" style={{ gap: 11 }}>{picture}
-          <span class="col grow" style={{ gap: 1 }}><span class="b one">{b.categoryID ? budgetTitle(b.categoryID, b.person) : 'All spending'}</span><span class="small m">{b.period === 1 ? wideMonth(now) : periodTitle[b.period]}</span></span>
+          <span class="col grow" style={{ gap: 1 }}><span class="b one">{b.categoryID ? budgetTitle(b.categoryID, b.person) : 'All spending'}</span><span class="small m">{b.period === 1 ? wideMonth(now) : lengthName(b)}</span></span>
           <span class={cx('small', over ? 'red' : 'm')}>{{ over: 'Over', fast: 'Going fast', onTrack: 'On track' }[pace.state]}</span>
         </div>
         <span class="grow" />
@@ -109,7 +110,7 @@ export function BudgetGlass({ budget: b, wide, pour, now }: { budget: Budget; wi
         <span class="grow" />
         <span class="small one">{b.categoryID ? store.name('categories', b.categoryID) : 'All spending'}</span>
         <span class={cx('heading b', over && 'red')}>{whole(amount)} {over ? 'over' : 'left'}</span>
-        <span class="caption soft s80">of {money(b.paise)}{b.period === 1 ? '' : `, ${periodTitle[b.period].toLowerCase()}`}</span>
+        <span class="caption soft s80">of {money(b.paise)}{b.period === 1 ? '' : `, ${b.period ? lengthName(b).toLowerCase() : lengthName(b)}`}</span>
       </>}
     </div>
   </>

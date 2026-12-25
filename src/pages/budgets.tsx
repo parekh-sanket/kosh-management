@@ -1,13 +1,14 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { addDays, dayMonth } from '../core/dates.ts'
+import { addDays, addMonths, dayMonth, monthName, monthRange, shortDayTitle, startOfDay } from '../core/dates.ts'
 import { newFilter } from '../core/filter.ts'
-import { budgetIdeas, budgetPace, budgetsFor, buying, clashing, overallBudget, pastMonths, sharedWarnings, spentOf, upToHundred, usualFor, type Buying } from '../core/insights.ts'
-import { budgetRange, hexOf, newID, periodLimit, periods, periodTitle, type Budget, type Category } from '../core/model.ts'
+import { budgetIdeas, budgetPace, budgetsFor, buying, clashing, monthsOf, overallBudget, pastMonths, sharedWarnings, shortest, spentOf, upToHundred, usualFor, type Buying } from '../core/insights.ts'
+import { amountIn, blockName, budgetRange, datesName, dayNumber, dayStart, endedAt, inForce, monthNumber, monthStart, nextChange } from '../core/plan.ts'
+import { hexOf, newID, periodLimit, periods, periodTitle, type Budget, type Category, type Period } from '../core/model.ts'
 import { floorRupee, money, shortMoney, typedFrom, typedPaise, typedShown, typedSum, whole } from '../core/money.ts'
-import { add, boxOf, calm, confirm, panel, present, settings, show, showExpenses, store, who as shownPerson } from '../ui/app.ts'
+import { add, boxOf, calm, confirm, panel, present, question, settings, show, showExpenses, store, who as shownPerson } from '../ui/app.ts'
 import { LimitChart } from '../charts/charts.tsx'
-import { Dropdown, DropdownButton, menu, PanelTile, PersonPicker, pillStyle, PillWords } from '../ui/dropdown.tsx'
+import { DateDropdown, Dropdown, DropdownButton, menu, PanelTile, PersonPicker, pillStyle, PillWords } from '../ui/dropdown.tsx'
 import { farewell, Keypad } from '../ui/keypad.tsx'
 import { BudgetGlass, hexOfBudget, Pour, budgetTitle } from '../ui/liquid.tsx'
 import { useHold } from '../ui/motion.ts'
@@ -16,7 +17,8 @@ import { colour, ink } from '../ui/theme.ts'
 import { ScrollPage } from '../ui/topbar.tsx'
 import { CategoryEditor, newCategory } from './category.tsx'
 
-export const editBudget = (b: Partial<Budget>) => present(close => <BudgetEditor budget={{ id: newID(), paise: 0, period: 1, ...b }} close={close} />)
+/** `month` is the one you were looking at. A change to a month that is over is only for that month, unless you say more. */
+export const editBudget = (b: Partial<Budget>, month = Date.now()) => present(close => <BudgetEditor budget={store.data.budgets.find(o => o.id === b.id) ?? { id: newID(), paise: 0, period: 1, ...b }} month={month} close={close} />)
 
 // MARK: The page
 
@@ -24,7 +26,7 @@ interface Group { person: string | undefined; main: Budget | undefined; others: 
 /** The first group is always there, even without budgets. */
 function groupsOf(who: string | undefined): Group[] {
   return (who ? [who] : [undefined, ...store.data.people.map(p => p.id)]).flatMap((person, i): Group[] => {
-    const own = budgetsFor(store).filter(b => b.person === person), main = i ? own.filter(b => !b.categoryID).sort((a, b) => a.period - b.period)[0] : overallBudget(store, person)
+    const own = budgetsFor(store).filter(b => b.person === person), main = i ? shortest(own.filter(b => !b.categoryID)) : overallBudget(store, person)
     // The emptiest glass first.
     const others = own.filter(b => b.id !== main?.id).map(b => ({ b, used: spentOf(store, b) / Math.max(b.paise, 1) })).sort((a, b) => b.used - a.used).map(o => o.b)
     // With one person, their budget for all spending is already the first one.
@@ -48,13 +50,23 @@ export function Budgets() {
       {/* Someone's own page also shows what is over for everyone, as they spend from it too. */}
       {shared.length > 0 && <><div class="row heading b" style={{ gap: 9, paddingTop: 12 }}><ChoiceIcon choice={undefined} size={26} />All</div>
         <div class="grid2" style={{ gap: 10 }}>{shared.map(w => <Glass key={w.budget!.id} budget={w.budget!} pour={pour} now={now} />)}</div></>}
+      <Other who={who} now={now} />
       {ideas.length > 0 && <Card title="No budget yet">{ideas.map(i => <Button key={i.category.id} class="row" style={{ gap: 12, minHeight: 48 }} onClick={() => editBudget({ paise: i.paise, categoryID: i.category.id, ...(who ? { person: who } : {}) })}>
         <CategoryIcon category={i.category} size={38} /><span class="col grow" style={{ gap: 1 }}><span class="b one">{i.category.name}</span><span class="small m">Usually {money(i.paise)} a month</span></span><span class="inner circle" style={{ width: 34, height: 34 }}><Sign name="plus" size={13} /></span></Button>)}</Card>}
     </div>
   </ScrollPage>
 }
+/** What does not count today: budgets and amounts that start later, and budgets that are over. */
+function Other({ who, now }: { who: string | undefined; now: number }) {
+  const all = store.data.budgets.filter(b => !who || b.person === who || !b.person), title = (b: Budget) => `${b.categoryID ? budgetTitle(b.categoryID, b.person) : `All spending${who ? '' : `, ${b.person ? store.name('people', b.person) : 'All'}`}`}`
+  const later = all.flatMap(b => { const next = nextChange(b, now); return next ? [{ b, at: next.at, text: !b.period ? `${money(next.paise)}, ${datesName(b)}` : next.paise ? `${money(next.paise)} from ${blockName(next.at, b.period)}` : `Ends after ${monthName(next.at - 1)}` }] : [] }).sort((a, b) => a.at - b.at)
+  const over = all.flatMap(b => { const at = endedAt(b, now); if (at === undefined) return []; const then = inForce(b, at)!, left = then.paise - spentOf(store, then, at); return [{ b, at, text: `${b.period ? `Until ${monthName(at)}` : datesName(b)}, ${whole(Math.abs(left))} ${left < 0 ? 'over' : 'left'}` }] }).sort((a, b) => b.at - a.at)
+  const card = (name: string, list: { b: Budget; at: number; text: string }[]) => list.length > 0 && <Card title={name}>{list.map(({ b, at, text }) => <Button key={b.id} class="row" style={{ gap: 12, minHeight: 48 }} onClick={() => editBudget(b, at)}>
+    <BudgetPicture categoryID={b.categoryID} person={b.person} size={38} /><span class="col grow" style={{ gap: 1 }}><span class="b one">{title(b)}</span><span class="small m one">{text}</span></span><span class="m"><Sign name="right" size={11} weight={1.7} /></span></Button>)}</Card>
+  return <>{card('Coming up', later)}{card('Finished', over)}</>
+}
 function Glass({ budget: b, wide, pour, now }: { budget: Budget; wide?: boolean; pour: string; now: number }) {
-  const see = () => showExpenses(newFilter({ ...(b.person ? { person: b.person } : {}), ...(b.categoryID ? { categoryID: b.categoryID } : {}), ...(b.period > 1 ? { when: 'custom', from: budgetRange(b, now).from } : {}) }))
+  const see = () => showExpenses(newFilter({ ...(b.person ? { person: b.person } : {}), ...(b.categoryID ? { categoryID: b.categoryID } : {}), ...(b.period !== 1 ? { when: 'custom', from: budgetRange(b, now).from } : {}) }))
   const hold = useHold(500, el => menu(el, [{ name: 'Change', sign: 'sliders', run: () => editBudget(b) }, { name: 'See expenses', sign: 'lines', run: see }]))
   return <Button class="glass card" style={{ overflow: 'hidden', width: '100%', minWidth: 0 }} {...hold} onClick={() => editBudget(b)}><BudgetGlass budget={b} {...(wide ? { wide } : {})} pour={pour} now={now} /></Button>
 }
@@ -74,10 +86,15 @@ const pad = { gap: 9, padding: '16px 16px max(var(--bottom), 16px)' }
 
 // MARK: One budget
 
-/** Reads like a sentence: who it is for, on what, how much, how often. */
-function BudgetEditor({ budget: first, close }: { budget: Budget; close: () => void }) {
-  const [b, set] = useState(first), [text, setText] = useState(first.paise ? typedFrom(first.paise) : ''), [saved, setSaved] = useState(false), done = useRef(false)
-  const exists = store.data.budgets.some(o => o.id === b.id), paise = typedPaise(text), category = store.category(b.categoryID)
+/** Reads like a sentence: who it is for, on what, how much, how often, and from when until when. */
+function BudgetEditor({ budget: first, month, close }: { budget: Budget; month: number; close: () => void }) {
+  const now = Date.now(), old = store.data.budgets.find(o => o.id === first.id), current = monthRange(now).from, block = (at: number, period = b.period) => monthNumber(monthRange(at, period || 1).from)
+  const [b, set] = useState(first), past = month < current
+  const [from, setFrom] = useState(() => block(month)), [until, setUntil] = useState<number | undefined>(() => past && first.period ? block(month) + first.period : undefined)
+  // The amount of the month it starts in, until something is typed.
+  const known = (at: number) => old ? old.period ? amountIn(old, at) || old.paise : old.paise : first.paise, words = (paise: number) => paise ? typedFrom(paise) : ''
+  const [text, setText] = useState(() => words(known(from))), typed = useRef(false), [saved, setSaved] = useState(false), done = useRef(false)
+  const type = (t: string) => { typed.current = true; setText(t) }, paise = typedPaise(text), category = store.category(b.categoryID)
   const change = (person: string | undefined, categoryID: string | undefined) => {
     // A category this person does not have cannot stay picked.
     const c = store.category(categoryID), keep = c && (!person || store.belongs(c, person)) || person === b.person, { person: _, categoryID: __, ...rest } = b
@@ -87,30 +104,66 @@ function BudgetEditor({ budget: first, close }: { budget: Budget; close: () => v
   // Keeps one that was removed but is still used by this budget.
   const categories = category && !own.some(c => c.id === category.id) ? [...own, category] : own
   const save = () => {
-    if (done.current || paise <= 0 || !store.saveBudget({ ...b, paise })) return
+    if (done.current || paise <= 0 || !store.planBudget(b, paise, from, until)) return
     done.current = true; setSaved(true)
     setTimeout(() => { show(b.person); calm(); close() }, farewell())
   }
-  const usual = usualFor(store, b), suggestion = (title: string, amount: number) => { const up = upToHundred(amount), on = up === paise; return <Button class={cx('pill col', on ? 'on' : 'glass')} style={{ flex: '1 1 0', minWidth: 0, height: 40, padding: '0 10px', gap: 0, whiteSpace: 'nowrap' }} onClick={() => setText(typedFrom(up))}><span class={cx('caption', !on && 'm')}>{title}</span><span class="small b">{money(up)}</span></Button> }
-  return <><Glow /><div class="col grow" style={{ ...pad, minHeight: 0 }}>
-    <div class="row" style={{ gap: 8 }}><span class="title b grow">{exists ? 'Edit budget' : 'New budget'}</span>
-      {exists && <IconButton name="Delete budget" sign="trash" red onClick={() => confirm('Delete this budget? Your expenses stay.', undefined, 'Delete', () => { store.deleteBudget(b); close() })} />}<IconButton name="Close" sign="close" onClick={close} /></div>
+  const remove = () => {
+    const all = () => { store.deleteBudget(old!); close() }, here = block(now)
+    // Something to keep: it also counted in months that are over.
+    if (old!.period && store.firstDate !== undefined && store.firstDate < monthStart(here) && inForce(old!, now) && amountIn(old!, here - 1) > 0) question.value = {
+      title: 'Stop or delete this budget?', text: `Your expenses stay. Stopping keeps it for the months before ${monthName(monthStart(here))}.`,
+      buttons: [{ name: `Stop from ${blockName(monthStart(here), old!.period)}`, run: () => { store.stopBudget(old!, here); close() } }, { name: 'Delete everything', red: true, run: all }, { name: 'Cancel' }],
+    }
+    else confirm('Delete this budget? Your expenses stay.', undefined, 'Delete', all)
+  }
+  const pickPeriod = (period: Period) => {
+    if (period) { setFrom(block(Math.max(monthStart(from), b.period ? 0 : current), period)); setUntil(undefined) }
+    else if (!b.first) { const last = addDays(monthRange(now).to, -1), week = addDays(startOfDay(now), 6); set({ ...b, period, first: dayNumber(now), last: dayNumber(Math.max(last, week)) }); return }
+    set({ ...b, period })
+  }
+  const start = (at: number) => { setFrom(at); if (until !== undefined && until <= at) setUntil(undefined); if (!typed.current && old) setText(words(known(at))) }
+  const usual = usualFor(store, b), suggestion = (title: string, amount: number) => { const up = upToHundred(amount), on = up === paise; return <Button class={cx('pill col', on ? 'on' : 'glass')} style={{ flex: '1 1 0', minWidth: 0, height: 38, padding: "0 10px", gap: 0, whiteSpace: 'nowrap' }} onClick={() => type(typedFrom(up))}><span class={cx('caption', !on && 'm')}>{title}</span><span class="small b">{money(up)}</span></Button> }
+  return <><Glow /><div class="col grow" style={{ ...pad, gap: 7, minHeight: 0 }}>
+    <div class="row" style={{ gap: 8 }}><span class="title b grow">{old ? 'Edit budget' : 'New budget'}</span>
+      {old && <IconButton name="Delete budget" sign="trash" red onClick={remove} />}<IconButton name="Close" sign="close" onClick={close} /></div>
     <ChipRow options={peopleOptions(store.active('people', b.person), true)} value={b.person} onPick={p => change(p, b.categoryID)} />
     <ChipRow options={[{ value: undefined, title: 'All categories' }, ...categoryOptions(categories)] as Option<string | undefined>[]} value={b.categoryID} onPick={c => change(b.person, c)} reset={{ to: undefined }} />
-    <Past budget={b} paise={paise} onPick={p => setText(typedFrom(upToHundred(p * b.period)))} />
-    <span class="grow" /><Typed text={text} size={52} drop={14} sumSize={13.5} />
+    <Past budget={b} paise={paise} at={b.period ? Math.max(monthStart(from), now) : now} onPick={p => type(typedFrom(upToHundred(p * monthsOf(b))))} />
+    <span class="grow" /><Typed text={text} size={44} drop={13} sumSize={13.5} />
     <div class="row" style={{ gap: 6 }}>
-      <Dropdown options={periods.map(p => ({ value: p, title: periodTitle[p] }))} value={b.period} onPick={period => set({ ...b, period })} class="glass pill" style={{ ...pillStyle(40), flex: usual ? 'none' : '0 0 auto', margin: usual ? 0 : '0 auto' }} label={(_, open) => <PillWords title={periodLimit[b.period]} open={open} />} />
+      <Dropdown options={periods.map(p => ({ value: p, title: periodTitle[p] }))} value={b.period} onPick={pickPeriod} name="How long" class="glass pill" style={{ ...pillStyle(38), flex: usual ? 'none' : '0 0 auto', margin: usual ? 0 : '0 auto' }} label={(_, open) => <PillWords title={periodLimit[b.period]} open={open} />} />
       {usual && <>{suggestion('Average', usual.average)}{suggestion('Save 10%', Math.trunc(usual.average * 9 / 10))}</>}
     </div>
+    <When budget={b} old={old} from={from} until={until} paise={paise} onFrom={start} onUntil={setUntil} onDates={(first, last) => set({ ...b, first, last })} />
     <span class="grow" />
-    <Keypad value={text} onType={setText} title="Save" hex={category ? hexOf(category) : 0xA6EBC3} done={saved} onReturn={save} onEscape={close} />
+    <Keypad value={text} onType={type} title="Save" hex={category ? hexOf(category) : 0xA6EBC3} done={saved} onReturn={save} onEscape={close} />
   </div>{saved && <div class="fill" />}</>
 }
+/** From when until when an amount counts, and what that means for the other months. */
+function When({ budget: b, old, from, until, paise, onFrom, onUntil, onDates }: { budget: Budget; old: Budget | undefined; from: number; until: number | undefined; paise: number; onFrom: (month: number) => void; onUntil: (month: number | undefined) => void; onDates: (first: number, last: number) => void }) {
+  const wide = { flex: '1 1 0', minWidth: 0 }, now = Date.now()
+  let row: ComponentChildren, text: string
+  if (!b.period) {
+    const first = dayStart(b.first!), last = dayStart(b.last!), days = Math.round((last - first) / 86_400_000) + 1
+    row = <><DateDropdown name="From" title={`From ${shortDayTitle(first)}`} date={first} person={b.person} after={0} height={38} style={wide} onPick={at => onDates(dayNumber(at), Math.max(dayNumber(at), b.last!))} />
+      <DateDropdown name="Until" title={`Until ${shortDayTitle(last)}`} date={last} person={b.person} after={first} height={38} style={wide} onPick={at => onDates(b.first!, dayNumber(at))} /></>
+    text = days === 1 ? 'For 1 day' : `${days} days${paise ? `, ${whole(Math.trunc(paise / days))} a day` : ''}`
+  } else {
+    const p = b.period, name = (m: number) => blockName(monthStart(m), p), here = monthNumber(monthRange(now, p).from), oldest = Math.min(from, monthNumber(monthRange(Math.max(store.firstDate ?? now, addMonths(now, -24)), p).from)), blocks = (at: number, end: number) => Array.from({ length: Math.max(0, Math.floor((end - at) / p) + 1) }, (_, i) => at + i * p)
+    const ends = blocks(from, Math.max(from, here) + 24 * (p > 2 ? 3 : 1)), title = until === undefined ? 'No end' : until === from + p ? `Only ${name(from)}` : `Until ${name(until - p)}`
+    row = <><Dropdown name="From" options={blocks(oldest, here + 12 * (p > 2 ? 3 : 1)).map(m => ({ value: m, title: name(m) }))} value={from} onPick={onFrom} class="glass pill" style={{ ...pillStyle(38, true), ...wide }} label={(_, open) => <PillWords title={`From ${name(from)}`} open={open} />} />
+      <Dropdown name="Until" options={[{ value: undefined, title: 'No end' }, ...ends.map(m => ({ value: m + p, title: m === from ? `Only ${name(m)}` : `Until ${name(m)}` }))] as Option<number | undefined>[]} value={until} onPick={onUntil} class="glass pill" style={{ ...pillStyle(38, true), ...wide }} label={(_, open) => <PillWords title={title} open={open} />} /></>
+    const same = old?.period === p ? old : undefined, before = same ? amountIn(same, from - 1) : 0, after = same && until !== undefined ? amountIn(same, until) : 0, planned = same?.amounts?.some(s => s.from > from)
+    text = until !== undefined ? before && before === after ? `Other months stay ${money(before)}` : after ? `Then ${money(after)} again from ${name(until)}` : `It ends after ${name(until - p)}`
+      : planned ? 'This replaces the changes planned for later' : before ? before === paise ? `The same as before ${name(from)}` : `Before ${name(from)} it stays ${money(before)}` : 'The same amount until you change it'
+  }
+  return <div class="col" style={{ gap: 6 }}><div class="row" style={{ gap: 6 }}>{row}</div><span class="small m one center" style={{ height: 17 }}>{text}</span></div>
+}
 /** Your last months against this limit, so the number is not a guess. */
-function Past({ budget: b, paise, onPick }: { budget: Budget; paise: number; onPick: (paise: number) => void }) {
-  const months = pastMonths(store, b), all = months.slice(0, -1), from = all.findIndex(m => m.paise > 0), before = from < 0 ? [] : all.slice(from), limit = Math.trunc(paise / b.period), over = before.filter(m => m.paise > limit).length, clash = clashing(store, b, paise)
-  const text = clash ? b.person ? `More than ${whole(clash.paise)}, the limit for All` : `Less than ${whole(clash.paise)}, the limit for ${store.name('people', clash.person!)}` : !before.length ? 'The limit starts from now' : !limit ? 'Tap a month to use its amount' : b.period > 1 ? `This is ${whole(limit)} for each month` : ''
+function Past({ budget: b, paise, at, onPick }: { budget: Budget; paise: number; at: number; onPick: (paise: number) => void }) {
+  const months = pastMonths(store, b), all = months.slice(0, -1), from = all.findIndex(m => m.paise > 0), before = from < 0 ? [] : all.slice(from), limit = Math.trunc(paise / monthsOf(b)), over = before.filter(m => m.paise > limit).length, clash = clashing(store, b, paise, at)
+  const text = clash ? b.person ? `More than ${whole(clash.paise)}, the limit for All` : `Less than ${whole(clash.paise)}, the limit for ${store.name('people', clash.person!)}` : !before.length ? 'The limit starts from now' : !limit ? 'Tap a month to use its amount' : b.period > 1 ? `This is ${whole(limit)} for each month` : !b.period ? `As much as ${whole(limit)} in a whole month` : ''
   // Without the second line the card is lower, and the room below it keeps the amount in its place while you type.
   return <div style={{ flex: 'none', paddingBottom: text ? 0 : 17 }}><Card>
     <div class="col" style={{ gap: 1 }}><span class="b one">{!before.length ? 'Nothing spent on this before' : !limit ? 'Your last months' : over ? `Over in ${over} of the last ${before.length} months` : 'Enough for every month before'}</span>
@@ -177,9 +230,11 @@ function answer(r: Buying, typed: boolean): [string, string] {
   const item = r.decides
   if (!item) return ['Set a budget first', 'Then this page can answer']
   const range = budgetRange(item.budget, Date.now()), until = dayMonth(addDays(range.to, -1), true), again = dayMonth(range.to, true), most = money(floorRupee(r.most))
-  if (r.answer === 'alreadyOver') return ['Better wait', `This budget is already over\nIt starts again on ${again}`]
+  // One for its own dates, or one that ends, does not start again.
+  const stored = store.data.budgets.find(b => b.id === item.budget.id), goesOn = !!stored?.period && !!inForce(stored, range.to)
+  if (r.answer === 'alreadyOver') return ['Better wait', `This budget is already over\n${goesOn ? `It starts again on ${again}` : `It ends on ${until}`}`]
   if (!typed) return [`Up to ${most}`, 'Type the price to check it']
-  if (r.answer === 'no') return [`No, ${money(-item.after)} too much`, `Wait until ${again}, or spend up to ${most}`]
+  if (r.answer === 'no') return [`No, ${money(-item.after)} too much`, goesOn ? `Wait until ${again}, or spend up to ${most}` : `You can spend up to ${most}`]
   if (r.answer === 'slow') return item.aDay ? ['Yes, then spend less', `${money(item.aDay)} a day until ${until}\nYou usually spend ${money(item.usualDay)} a day`] : ['Yes, but nothing stays', `Then this budget is used up until ${until}`]
   return ['Yes, you can', `${money(item.after)} stays, enough until ${until}`]
 }

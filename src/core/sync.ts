@@ -1,4 +1,5 @@
-import { freshLists, periods, type Budget, type Category, type Choice, type Expense, type Lists } from './model.ts'
+import { goodBudget, sameBudget } from './plan.ts'
+import { freshLists, type Budget, type Category, type Choice, type Expense, type Lists } from './model.ts'
 import type { Deletion, Times } from './disk.ts'
 import type { Store } from './store.ts'
 import type { Row } from './table.ts'
@@ -45,7 +46,7 @@ function usable(d: Doc) {
     if (kind === 'order') return ['people', 'payments', 'categories'].includes(id) && texts(v)
     if (v?.id !== id) return false
     if (kind === 'expenses') return whole(v.paise) && [v.categoryID, v.person, v.payment, v.note].every(isText) && Number.isFinite(v.date) && Math.abs(v.date) < 8e15
-    if (kind === 'budgets') return whole(v.paise) && periods.includes(v.period) && maybe(v.person) && maybe(v.categoryID)
+    if (kind === 'budgets') return goodBudget(v) && maybe(v.person) && maybe(v.categoryID)
     return (kind === 'people' || kind === 'payments' || kind === 'categories') && isText(v.name) && typeof v.archived === 'boolean' && (kind === 'categories' ? isText(v.icon) && texts(v.people) && (v.color === undefined || Number.isSafeInteger(v.color)) : maybe(v.icon))
   } catch { return false }
 }
@@ -166,9 +167,9 @@ async function take(store: Store, cloud: Cloud, state: SyncState, docs: Doc[], f
   for (const b of lists.budgets) { need('categories', b.categoryID); need('people', b.person) }
   for (const c of lists.categories) for (const p of c.people) need('people', p)
   // The same budget made on two phones: the newest one stays.
-  const newest = new Map<string, Budget>(), age = (b: Budget) => times.budgets![b.id]?.[1] ?? 1
-  for (const b of lists.budgets) { const key = `${b.person} ${b.categoryID} ${b.period}`, o = newest.get(key); if (!o || age(b) > age(o) || age(b) === age(o) && b.id > o.id) newest.set(key, b) }
-  for (const b of lists.budgets) if (![...newest.values()].includes(b)) { gone.set(b.id, { kind: 'budgets', id: b.id, deletedAt: now, createdAt: times.budgets![b.id]?.[0] ?? now }); back.delete(b.id); remove('budgets', b.id) }
+  const age = (b: Budget) => times.budgets![b.id]?.[1] ?? 1, newest: Budget[] = []
+  for (const b of [...lists.budgets].sort((a, b) => age(b) - age(a) || (a.id < b.id ? 1 : -1))) if (!newest.some(o => sameBudget(o, b))) newest.push(b)
+  for (const b of lists.budgets) if (!newest.includes(b)) { gone.set(b.id, { kind: 'budgets', id: b.id, deletedAt: now, createdAt: times.budgets![b.id]?.[0] ?? now }); back.delete(b.id); remove('budgets', b.id) }
 
   // Orders. One that was changed here since the last time stays.
   const mine = ordersOf(store.data, prefs)

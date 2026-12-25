@@ -118,6 +118,15 @@ Your expenses are on your phone. **Deleting the app deletes them**, so do one of
 1. Open **Settings, Backup and export** and tap **Save a backup** now and then.
 2. **Restore from a backup** brings it back. It replaces what is on the phone.
 
+## Budgets over time
+
+- **A new amount never changes the past.** Open a budget, type the new amount and save. It counts from this month on, and the months before keep the amount they had.
+- **From** picks another month to start in, also one that is still to come.
+- **Until** ends it, or makes it count for one month only. After that, the earlier amount comes back.
+- **Own dates** is a budget for exact days, such as a trip from 10 to 25 January. It counts once.
+- What starts later is under **Coming up** on the Budgets page, and what is over is under **Finished**.
+- The bin offers to **stop** a budget, which keeps it for earlier months, or to delete everything.
+
 ## Common questions
 
 **Can the iPhone delete my expenses by itself?** Safari's 7-day clean-up skips apps on the Home Screen. An iPhone that is almost full can still remove data, and deleting the app removes it too. Sign in with Google, and there is always a copy to get back. A red dot on the Settings button means new expenses are not being copied online.

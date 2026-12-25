@@ -1,10 +1,11 @@
 import { signal } from '@preact/signals'
-import { addDays, startOfDay, type Range } from './dates.ts'
+import { addDays, inRange, startOfDay, type Range } from './dates.ts'
 import type { Change, Deletion, Disk, Saved, Times } from './disk.ts'
 import { money } from './money.ts'
 import {
-  covers, freshLists, newIcon, nouns, periodTitle, type Budget, type Category, type Choice, type Expense, type Item, type Lists, type ListName, type Query,
+  freshLists, newIcon, newID, nouns, type Budget, type Category, type Choice, type Expense, type Item, type Lists, type ListName, type Query,
 } from './model.ts'
+import { amountIn, budgetRange, dayStart, inForce, lengthName, monthNumber, sameBudget, withAmount } from './plan.ts'
 import { Table, type Row } from './table.ts'
 import { warning, type Warning } from './insights.ts'
 
@@ -186,7 +187,7 @@ export class Store {
 
   save(expense: Expense): boolean {
     const row = this.table.get(expense.id), old = row && plain(row), e = plain(expense), now = Date.now()
-    const touched = this.data.budgets.filter(b => covers(b, e, now)), was = touched.map(b => warning(this, b, this.warnAt(), now)?.kind)
+    const touched = this.data.budgets.flatMap(b => inForce(b, now) ?? []).filter(b => (!b.person || b.person === e.person) && (!b.categoryID || b.categoryID === e.categoryID) && inRange(budgetRange(b, now), e.date)), was = touched.map(b => warning(this, b, this.warnAt(), now)?.kind)
     const what = old ? `${this.describe(old)} → ${this.describe(e)}${old.note === e.note ? '' : ', note changed'}` : this.describe(e)
     if (!this.commit(old ? 'edit' : 'add', what, { put: e })) return false
     this.undo.value = !old ? { kind: 'added', expense: e } : same(old, e) ? undefined : { kind: 'changed', from: old, expense: e }
@@ -310,15 +311,43 @@ export class Store {
 
   // MARK: Budgets
 
-  describeBudget(b: Budget) { return `${money(b.paise)} ${periodTitle[b.period]}, ${b.categoryID ? this.name('categories', b.categoryID) : 'all categories'}, ${b.person ? this.name('people', b.person) : 'All'}` }
+  describeBudget(b: Budget) { return `${money(b.paise)} ${lengthName(b)}${b.amounts ? ` (${b.amounts.map(s => `${money(s.paise)} from ${s.from ? `${Math.floor(s.from / 12)}-${String(s.from % 12 + 1).padStart(2, '0')}` : 'the start'}`).join(', ')})` : ''}, ${b.categoryID ? this.name('categories', b.categoryID) : 'all categories'}, ${b.person ? this.name('people', b.person) : 'All'}` }
   saveBudget(b: Budget) {
-    if (this.data.budgets.some(o => o.id !== b.id && o.person === b.person && o.categoryID === b.categoryID && o.period === b.period)) {
-      this.problem.value = 'You already have this budget. Change that one, or pick another person, category or period.'
-      return false
-    }
-    const all = this.data.budgets
-    return this.lists('budget', 'Saved ' + this.describeBudget(b), { budgets: all.some(o => o.id === b.id) ? all.map(o => o.id === b.id ? b : o) : [...all, b] })
+    if (this.data.budgets.some(o => o.id !== b.id && sameBudget(o, b))) return this.budgetExists(b)
+    return this.putBudgets('Saved', b, [b.id], [b])
   }
+  private budgetExists(b: Budget) {
+    this.problem.value = b.period ? 'You already have this budget. Change that one, or pick another person, category or period.' : 'You already have a budget on some of these dates. Change that one, or pick other dates.'
+    return false
+  }
+  private putBudgets(did: string, b: Budget, out: string[], put: Budget[]) {
+    // Each stays where it was in the list.
+    const fresh = new Map(put.map(p => [p.id, p])), kept = this.data.budgets.flatMap(o => { const p = fresh.get(o.id); fresh.delete(o.id); return p ?? (out.includes(o.id) ? [] : o) })
+    return this.lists('budget', `${did} ${this.describeBudget(b)}`, { budgets: [...kept, ...fresh.values()] })
+  }
+  /**
+   * Saves what the budget page shows: this amount from a month on, or only until one. The months before keep the amount they had.
+   * For its own dates, `from` and `until` do not count.
+   */
+  planBudget(b: Budget, paise: number, from: number, until: number | undefined, now = Date.now()): boolean {
+    const old = this.data.budgets.find(o => o.id === b.id), change = old && old.period !== b.period
+    // Another length is another budget. The old one stays for the months before.
+    const next: Budget = change ? { ...b, id: newID() } : b, { amounts: _, first, last, ...rest } = next
+    const others = this.data.budgets.filter(o => o.id !== b.id), twin = next.period ? others.find(o => sameBudget(o, next)) : undefined
+    let made: Budget | undefined
+    if (!next.period) { made = { ...rest, paise, first: first!, last: last! }; if (others.some(o => sameBudget(o, made!))) return this.budgetExists(made) }
+    else if (twin) {
+      // One that ended earlier goes on, instead of a second one beside it.
+      const end = until ?? Infinity, busy = amountIn(twin, from) > 0 || !!twin.amounts?.some(s => s.from > from && s.from < end && s.paise > 0)
+      if (busy || old && !change) return this.budgetExists(next)
+      made = withAmount(twin, false, from, until, paise)
+    } else made = withAmount({ ...rest, paise, ...(old?.amounts && !change ? { amounts: old.amounts } : old && !change ? { paise: old.paise } : {}) }, !old || !!change, from, until, paise)
+    if (!made) return false
+    const stop = Math.max(monthNumber(now), next.period ? from : monthNumber(dayStart(first!))), rests = change && old.period ? withAmount(old, false, stop, undefined, 0) : undefined
+    return this.putBudgets('Saved', made, change ? [old.id] : [], rests ? [rests, made] : [made])
+  }
+  /** Ends a budget from a month on. What it was before stays. */
+  stopBudget(b: Budget, from: number) { const old = this.data.budgets.find(o => o.id === b.id), kept = old && withAmount(old, false, from, undefined, 0); if (old) this.putBudgets('Stopped', old, [old.id], kept ? [kept] : []) }
   deleteBudget(b: Budget) { this.lists('budget', 'Deleted ' + this.describeBudget(b), { budgets: this.data.budgets.filter(o => o.id !== b.id) }) }
 
   // MARK: Replacing everything

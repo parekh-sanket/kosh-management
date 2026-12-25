@@ -1,4 +1,4 @@
-import { inRange, monthRange, type Range } from './dates.ts'
+import type { Range } from './dates.ts'
 import { iconWords, search } from './icons.ts'
 
 /** A person or a way to pay. */
@@ -12,8 +12,17 @@ export interface Category {
   people: string[]
 }
 export interface Expense { id: string; paise: number; categoryID: string; person: string; payment: string; date: number; note: string }
-export type Period = 1 | 2 | 6 | 12
-export interface Budget { id: string; paise: number; period: Period; person?: string; categoryID?: string }
+/** Months that count together. 0: its own dates, once. */
+export type Period = 0 | 1 | 2 | 6 | 12
+export interface Budget {
+  id: string; period: Period; person?: string; categoryID?: string
+  /** The amount, or the newest one when it changed. */
+  paise: number
+  /** Which amount from which month on (see plan.ts). Without it, it was always this one. */
+  amounts?: { from: number; paise: number }[]
+  /** The first and last day of its own dates, like 20261225. */
+  first?: number; last?: number
+}
 
 /** The short lists. Expenses are kept apart, because there can be very many. */
 export interface Lists {
@@ -75,12 +84,9 @@ export const suggestedIcons = (name: string) => search(name).slice(0, 6)
 
 // MARK: Budgets
 
-export const periods: Period[] = [1, 2, 6, 12]
-export const periodTitle: Record<Period, string> = { 1: 'Monthly', 2: '2 months', 6: '6 months', 12: 'Yearly' }
-export const periodLimit: Record<Period, string> = { 1: 'a month', 2: 'every 2 months', 6: 'every 6 months', 12: 'a year' }
-export const budgetRange = (b: Budget, now: number): Range => monthRange(now, b.period)
-export const covers = (b: Budget, e: Expense, now: number) =>
-  (!b.person || b.person === e.person) && (!b.categoryID || b.categoryID === e.categoryID) && inRange(budgetRange(b, now), e.date)
+export const periods: Period[] = [1, 2, 6, 12, 0]
+export const periodTitle: Record<Period, string> = { 0: 'Own dates', 1: 'Monthly', 2: '2 months', 6: '6 months', 12: 'Yearly' }
+export const periodLimit: Record<Period, string> = { 0: 'on these dates', 1: 'a month', 2: 'every 2 months', 6: 'every 6 months', 12: 'a year' }
 
 // MARK: Looking for expenses
 

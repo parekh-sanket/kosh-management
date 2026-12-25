@@ -174,5 +174,5 @@ svg { display: block; flex: none; }
 .sheet .blur.bottom { background: linear-gradient(to top, light-dark(#e9eaee, #2d2d31) 50%, transparent); }
 
 /* The months above the keypad: as tall as on the iPhone 15 Pro, less on a lower screen. */
-.limit-bars { height: clamp(40px, 94px - (852px - 100dvh), 94px); }
-.desk .limit-bars { height: 94px; }
+.limit-bars { height: clamp(0px, 34px - (852px - 100dvh), 34px); }
+.desk .limit-bars { height: 34px; }

@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { addMonths, dayOf, dayRange, monthName, monthRange, shortMonthName } from '../core/dates.ts'
 import { newFilter } from '../core/filter.ts'
 import { cardBudget, comparison, overallBudget, spentOf } from '../core/insights.ts'
-import { hexOf, periodTitle, type Category } from '../core/model.ts'
+import { hexOf, type Category } from '../core/model.ts'
+import { lengthName } from '../core/plan.ts'
 import { money, shortMoney, whole } from '../core/money.ts'
 import { account } from '../online/account.ts'
 import { add, cardsPerRow, demo, homeTops, originOf, present, screen, settings, show, showExpenses, someone, store, suggestedCounts, type Origin } from '../ui/app.ts'
@@ -20,11 +21,11 @@ import { Settings } from './settings.tsx'
 
 interface HomeMoney { month: number; today: number; budget: boolean; left: number; over: boolean; share: number; ofLimit?: string }
 function homeMoney(person: string, now: number): HomeMoney {
-  const budget = overallBudget(store, person), used = budget ? spentOf(store, budget, now) : 0, limit = Math.max(budget?.paise ?? 0, 1), left = limit - used
+  const budget = overallBudget(store, person, now), used = budget ? spentOf(store, budget, now) : 0, limit = Math.max(budget?.paise ?? 0, 1), left = limit - used
   return {
     month: store.spentOn({ range: monthRange(now), person }), today: store.spentOn({ range: dayRange(now), person }), budget: !!budget, left, over: !!budget && left < 0, share: used / limit,
     // A budget for longer than a month says so.
-    ...(budget ? { ofLimit: `of ${money(budget.paise)}${budget.period === 1 ? '' : `, ${periodTitle[budget.period].toLowerCase()}`}` } : {}),
+    ...(budget ? { ofLimit: `of ${money(budget.paise)}${budget.period === 1 ? '' : `, ${budget.period ? lengthName(budget).toLowerCase() : lengthName(budget)}`}` } : {}),
   }
 }
 type Part = 'month' | 'left' | 'today'

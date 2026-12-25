@@ -1,6 +1,7 @@
 import type { Deletion, Saved, Times } from './disk.ts'
-import type { Budget, Category, Choice, Expense, Lists, Period } from './model.ts'
-import { defaultPayments, defaultPeople, freshLists, periods } from './model.ts'
+import type { Budget, Category, Choice, Expense, Lists } from './model.ts'
+import { goodBudget } from './plan.ts'
+import { defaultPayments, defaultPeople, freshLists } from './model.ts'
 import type { Store } from './store.ts'
 
 // A backup file is plain JSON, exactly the same as the one of the iPhone app written in Swift, so a
@@ -44,8 +45,8 @@ export function readBackup(json: string, now = Date.now()): Saved {
     return { id: text(e.id).toUpperCase(), paise, categoryID: text(e.categoryID).toUpperCase(), person: text(e.person), payment: text(e.payment), date: time(e.date), note: typeof e.note === 'string' ? e.note : '' }
   })
   const budgets = list(box.budgets).map((b): Budget => {
-    if (!periods.includes(b.period as Period) || number(b.paise) <= 0) throw new Error('A budget in this file is wrong.')
-    return { id: text(b.id).toUpperCase(), paise: b.paise as number, period: b.period as Period, ...(typeof b.person === 'string' ? { person: b.person } : {}), ...(typeof b.categoryID === 'string' ? { categoryID: b.categoryID.toUpperCase() } : {}) }
+    if (!goodBudget(b)) throw new Error('A budget in this file is wrong.')
+    return { id: text(b.id).toUpperCase(), paise: b.paise, period: b.period, ...(b.amounts ? { amounts: b.amounts.map(({ from, paise }) => ({ from, paise })) } : {}), ...(b.period ? {} : { first: b.first!, last: b.last! }), ...(typeof b.person === 'string' ? { person: b.person } : {}), ...(typeof b.categoryID === 'string' ? { categoryID: b.categoryID.toUpperCase() } : {}) }
   })
   for (const all of [people, payments, categories, expenses, budgets]) if (new Set(all.map(i => i.id)).size !== all.length) throw new Error('Something is in this file twice.')
 

@@ -2,7 +2,8 @@ import {
   addDays, addMonths, dayOf, dayRange, daysBetween, daysInMonth, inRange, monthRange, monthsBetween, startOfDay, weekdayOf, weekRange, yearRange, type Range,
 } from './dates.ts'
 import { floorRupee } from './money.ts'
-import { budgetRange, type Budget, type Category, type CategoryTotal, type Choice, type Expense, type Query } from './model.ts'
+import { budgetRange, inForce, nextChange } from './plan.ts'
+import type { Budget, Category, CategoryTotal, Choice, Expense, Query } from './model.ts'
 import type { Store } from './store.ts'
 
 // All the working out behind the pages. Every answer is kept by the store until something changes.
@@ -51,13 +52,15 @@ export const spentOf = (store: Store, b: Budget, now = Date.now()) => store.spen
 
 // MARK: Budgets and what they are compared with
 
-const shortest = (all: Budget[]) => all.reduce<Budget | undefined>((a, b) => !a || b.period < a.period ? b : a, undefined)
+/** One for its own dates comes after those that repeat. */
+const long = (b: Budget) => b.period || 13
+export const shortest = (all: Budget[]) => all.reduce<Budget | undefined>((a, b) => !a || long(b) < long(a) ? b : a, undefined)
 
 /** The budget for all of someone's spending; undefined is everyone together. The shortest period wins. */
-export function overallBudget(store: Store, person?: string) {
+export function overallBudget(store: Store, person?: string, now = Date.now()) {
   // With only one person, a budget for that person and one for all are the same thing.
   const people = store.active('people'), alone = people.length === 1 ? people[0]!.id : undefined
-  return shortest(store.data.budgets.filter(b => !b.categoryID && (b.person === person || !person && alone !== undefined && b.person === alone)))
+  return shortest(budgetsFor(store, undefined, now).filter(b => !b.categoryID && (b.person === person || !person && alone !== undefined && b.person === alone)))
 }
 
 /** Whether a month was written down from (almost) its first day. */
@@ -65,16 +68,19 @@ export const isWhole = (month: Range, first?: number) => first !== undefined && 
 /** Days of a month before the very first expense: they say nothing about what you spend. */
 export const unusedDays = (month: Range, first?: number) => first !== undefined && inRange(month, first) ? dayOf(first) - 1 : 0
 
+/** How many months long it is. Its own dates are a part of one, or more. */
+export const monthsOf = (b: Pick<Budget, 'period' | 'first' | 'last'>) => b.period || (b.first && b.last ? (r => daysBetween(r.from, r.to) / 30.4)(budgetRange(b as Budget, 0)) : 1)
+
 /** What this budget would usually need, from up to 3 full months before this one. */
-export function usualFor(store: Store, b: Pick<Budget, 'period' | 'person' | 'categoryID'>, now = Date.now()): { last: number; average: number } | undefined {
+export function usualFor(store: Store, b: Pick<Budget, 'period' | 'person' | 'categoryID' | 'first' | 'last'>, now = Date.now()): { last: number; average: number } | undefined {
   const current = monthRange(now).from, first = store.firstDate
   if (first === undefined) return undefined
   // A first month that was started in the middle says too little.
   const begun = monthRange(first), start = isWhole(begun, first) ? begun.from : begun.to, months = Math.min(3, monthsBetween(start, current))
   if (months <= 0) return undefined
   const spent = (back: number) => store.spentOn({ ...of(b as Budget), range: { from: addMonths(current, -back), to: current } })
-  const average = Math.trunc(spent(months) / months) * b.period
-  return average > 0 ? { last: spent(1) * b.period, average } : undefined
+  const long = monthsOf(b), average = Math.trunc(Math.trunc(spent(months) / months) * long)
+  return average > 0 ? { last: Math.trunc(spent(1) * long), average } : undefined
 }
 
 /** Up to the next ₹100, so it is a number you would pick yourself. */
@@ -82,7 +88,7 @@ export const upToHundred = (paise: number) => Math.trunc((paise + 9_999) / 10_00
 
 /** The categories that cost most and have no budget of this person yet, with their usual month. */
 export function budgetIdeas(store: Store, person?: string, count = 3, now = Date.now()): { category: Category; paise: number }[] {
-  const taken = new Set(store.data.budgets.filter(b => b.person === person).map(b => b.categoryID))
+  const taken = new Set(store.data.budgets.filter(b => b.person === person && (inForce(b, now) || nextChange(b, now)?.paise)).map(b => b.categoryID))
   return (person ? store.categoriesFor(person) : store.active('categories')).filter(c => !taken.has(c.id)).flatMap(category => {
     const usual = usualFor(store, { period: 1, categoryID: category.id, ...(person ? { person } : {}) }, now)
     // Small ones are not worth a budget.
@@ -100,11 +106,10 @@ export function pastMonths(store: Store, b: Budget, count = 6, now = Date.now())
 /** The budget of a category card on Home. */
 export interface CardBudget { budget: Budget; left: number; over: boolean; level: number }
 /** The person's own budget for a category, or else the one for all. When only the one for all is over, that one: there is nothing left to spend. */
-export function cardBudget(store: Store, category: string, person: string): CardBudget | undefined {
-  void store.revision.value
-  const found = store.data.budgets.filter(b => b.categoryID === category), look = (budget?: Budget): CardBudget | undefined => {
+export function cardBudget(store: Store, category: string, person: string, now = Date.now()): CardBudget | undefined {
+  const found = budgetsFor(store, undefined, now).filter(b => b.categoryID === category), look = (budget?: Budget): CardBudget | undefined => {
     if (!budget) return undefined
-    const left = budget.paise - spentOf(store, budget)
+    const left = budget.paise - spentOf(store, budget, now)
     return { budget, left, over: left < 0, level: Math.max(left, 0) / Math.max(budget.paise, 1) }
   }
   const own = look(shortest(found.filter(b => b.person === person))), all = look(shortest(found.filter(b => !b.person)))
@@ -134,26 +139,27 @@ export function warning(store: Store, b: Budget, percent: number, now = Date.now
   if (spent <= b.paise && !(percent > 0 && spent * 100 >= b.paise * percent)) return undefined
   return { kind: spent > b.paise ? Kind.over : Kind.near, ...about(b), paise: Math.abs(b.paise - spent), percent: Math.trunc(spent * 100 / Math.max(b.paise, 1)), usual: 0 }
 }
-/** All people together sees every budget; they are never added up. */
-export const budgetsFor = (store: Store, person?: string) => { void store.revision.value; return store.data.budgets.filter(b => !person || b.person === person) }
+/** The budgets that count at a moment, with the amount they have then. All people together sees every budget; they are never added up. */
+export const budgetsFor = (store: Store, person?: string, now = Date.now()) => { void store.revision.value; return store.data.budgets.flatMap(b => (!person || b.person === person) && inForce(b, now) || []) }
 
 /** The budgets for all people that are over or nearly used up, for someone who looks only at their own. Worst first. */
 export function sharedWarnings(store: Store, person: string | undefined, percent: number, now = Date.now()): Warning[] {
   if (!person) return []
-  return budgetsFor(store).filter(b => !b.person && (!b.categoryID || store.belongs(store.category(b.categoryID)!, person))).flatMap(b => warning(store, b, percent, now) ?? []).sort((a, b) => a.kind - b.kind || b.percent - a.percent)
+  return budgetsFor(store, undefined, now).filter(b => !b.person && (!b.categoryID || store.belongs(store.category(b.categoryID)!, person))).flatMap(b => warning(store, b, percent, now) ?? []).sort((a, b) => a.kind - b.kind || b.percent - a.percent)
 }
 /**
  * Two limits that cannot both be used up: one person may spend more than all people together. Gives the other one:
  * for someone's budget the one for all, for all the biggest one of a person.
  */
-export function clashing(store: Store, b: Budget, paise: number): Budget | undefined {
-  const same = budgetsFor(store).filter(o => o.id !== b.id && o.categoryID === b.categoryID && o.period === b.period)
+export function clashing(store: Store, b: Budget, paise: number, now = Date.now()): Budget | undefined {
+  if (!b.period) return undefined
+  const same = budgetsFor(store, undefined, now).filter(o => o.id !== b.id && o.categoryID === b.categoryID && o.period === b.period)
   return b.person ? same.find(o => !o.person && paise > o.paise) : paise > 0 ? same.filter(o => o.person && o.paise > paise).sort((x, y) => y.paise - x.paise)[0] : undefined
 }
 
 /** Everything worth knowing, worst first. */
 export function warnings(store: Store, person: string | undefined, percent: number, now = Date.now()): Warning[] {
-  const found = budgetsFor(store, person).flatMap((b): Warning[] => {
+  const found = budgetsFor(store, person, now).flatMap((b): Warning[] => {
     const known = warning(store, b, percent, now)
     if (known) return [known]
     const pace = budgetPace(store, b, now)
@@ -310,11 +316,11 @@ export function buying(store: Store, paise: number, categoryID: string | undefin
     const usual = Math.max(rest, 0), daily = (all: number) => floorRupee(Math.trunc(all / daysLeft))
     return { budget, left, after, daysLeft, slow: after === 0 || after > 0 && after < usual, aDay: daily(Math.max(after, 0)), usualDay: daily(usual) }
   }).sort((a, b) => a.after - b.after)
-  const budgets = after(store.data.budgets.filter(b => !b.person || b.person === mine))
+  const budgets = after(budgetsFor(store, undefined, now).filter(b => !b.person || b.person === mine))
   const decides = budgets.find(b => b.left < 0) ?? budgets.find(b => b.after < 0) ?? budgets.find(b => b.slow) ?? budgets[0]
   const rooms = mine ? [] : people.flatMap(p => {
     if (category && !store.belongs(category, p.id)) return []
-    const one = after(store.data.budgets.filter(b => b.person === p.id))[0]
+    const one = after(budgetsFor(store, p.id, now))[0]
     return one ? [{ person: p, after: one.after }] : []
   }).sort((a, b) => b.after - a.after)
   return {
