@@ -106,7 +106,7 @@ The system font (San Francisco on an iPhone). Small and light: the only bold is 
 
 ## Movement
 
-Everything uses the springs from `src/ui/motion.ts`, the same as SwiftUI's.
+Everything uses the springs from `src/ui/motion.ts`, the same as SwiftUI's. They are `cubic-bezier` curves on purpose: an iPhone moves those smoothly by itself, but not `linear()` with many points. For the same reason, move with `transform` and `opacity`, not with `clip-path`, `width` or `height`. What closes gets quicker, and is out of sight before it is taken away.
 
 | Variable | For |
 |---|---|

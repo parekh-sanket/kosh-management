@@ -83,12 +83,12 @@ export function showExpenses(wanted: Filter) { closeLayers(); show(wanted.person
 
 // MARK: On top
 
-export interface Layer { id: number; draw: (close: () => void) => VNode; small: boolean; closing: boolean; closed?: (() => void) | undefined }
+export interface Layer { id: number; draw: (close: () => void) => VNode; small: boolean; closing: boolean; closed?: (() => void) | undefined; /** Takes the place of one that is closing, so the page behind stays dark. */ instead: boolean }
 export const layers = signal<Layer[]>([])
 /** Opens a pop-up. It slides up, and a swipe down closes it. */
 export function present(draw: Layer['draw'], more: { small?: boolean; closed?: () => void } = {}) {
   panel.value = undefined; calm(200)
-  layers.value = [...layers.value, { id: newKey(), draw, small: !!more.small, closing: false, closed: more.closed }]
+  layers.value = [...layers.value, { id: newKey(), draw, small: !!more.small, closing: false, closed: more.closed, instead: layers.value.some(l => l.closing) }]
 }
 export function closeLayer(id: number) {
   const found = layers.value.find(l => l.id === id)
@@ -97,7 +97,7 @@ export function closeLayer(id: number) {
   panel.value = undefined
   calm()
   layers.value = layers.value.map(l => l.id === id ? { ...l, closing: true } : l)
-  setTimeout(() => { layers.value = layers.value.filter(l => l.id !== id); found.closed?.() }, pause(340))
+  setTimeout(() => { layers.value = layers.value.filter(l => l.id !== id); found.closed?.() }, pause(380))
 }
 export function closeLayers() { for (const l of layers.value) closeLayer(l.id) }
 

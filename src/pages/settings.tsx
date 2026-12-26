@@ -1,6 +1,6 @@
 import { arrive } from '../ui/flow.ts'
-import type { ComponentChildren, VNode } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import type { ComponentChildren, RefObject, VNode } from 'preact'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { backupText, readBackup, spreadsheet } from '../core/backup.ts'
 import { newFilter } from '../core/filter.ts'
 import { choiceIcon, listed, newID, nouns, paymentIcons, peopleIcons, type Category, type Choice } from '../core/model.ts'
@@ -22,17 +22,17 @@ const Info = ({ children, side = 6 }: { children: ComponentChildren; side?: numb
 
 /** The settings menu. Each row opens its own page, which slides in over the menu. */
 export function Settings({ close, page: first }: { close: () => void; page?: Page }) {
-  const [at, setAt] = useState<{ page: Page | undefined; from: Page | 'menu' | undefined; moved: boolean }>({ page: first, from: undefined, moved: false }), start = useRef<{ x: number; y: number }>(undefined)
+  const [at, setAt] = useState<{ page: Page | undefined; from: Page | 'menu' | undefined; moved: boolean }>({ page: first, from: undefined, moved: false }), start = useRef<{ x: number; y: number }>(undefined), menuAt = useRef(0)
   const go = (page?: Page) => { calm(); setAt(old => old.page === page ? old : { page, from: old.page ?? 'menu', moved: true }) }, back = () => go()
   // Both pages move together. The one that leaves stays until it is out of sight.
-  const pages = at.from ? [at.from, at.page ?? 'menu'] as const : [at.page ?? 'menu'] as const, moves = (name: string) => `${name} calc(.28s * var(--span)) var(--snappy) both`
+  const pages = at.from ? [at.from, at.page ?? 'menu'] as const : [at.page ?? 'menu'] as const, moves = (name: string) => `${name} calc(.26s * var(--span)) var(--smooth) both`
   return <><Glow />{pages.map(page => { const leaves = page === at.from
     return <div key={page} class="fill" inert={leaves} style={at.moved ? { animation: moves(leaves ? at.page ? 'toleft' : 'toright' : at.page ? 'fromright' : 'fromleft') } : {}}
       onAnimationEnd={e => { if (e.target === e.currentTarget && leaves) setAt(now => ({ ...now, from: undefined })) }}
       // Swipe from the left edge to go back, as everywhere on iPhone.
       onTouchStart={e => { const t = e.touches[0]!; start.current = t.clientX < 30 ? { x: t.clientX, y: t.clientY } : undefined }}
       onTouchEnd={e => { const t = e.changedTouches[0]!, s = start.current; if (at.page && s && t.clientX - s.x > 70 && Math.abs(t.clientY - s.y) < t.clientX - s.x) back() }}>
-      {page === 'menu' ? <Menu open={go} close={close} /> : <Content page={page} back={back} close={close} />}
+      {page === 'menu' ? <Menu open={go} close={close} at={menuAt} /> : <Content page={page} back={back} close={close} />}
     </div> })}</>
 }
 
@@ -43,12 +43,15 @@ function Group({ title, inset = 66, rows }: { title?: string; inset?: number; ro
 const Item = ({ icon, color, title, detail, onClick, arrow }: { icon: string; color: number; title: string; detail: string; onClick: () => void; arrow?: boolean }) =>
   <Button class="row" style={{ width: '100%', gap: 12, minHeight: 68, padding: '0 18px 0 14px' }} onClick={onClick}><IconTile name={icon} hex={color} /><span class="col grow" style={{ gap: 1 }}><span class="b one">{title}</span><span class="small m one">{detail}</span></span>{arrow && <span class="m"><Sign name="right" size={12} weight={1.7} /></span>}</Button>
 
-function Menu({ open, close }: { open: (page: Page) => void; close: () => void }) {
+function Menu({ open, close, at }: { open: (page: Page) => void; close: () => void; at: { current: number } }) {
+  // Coming back, it is where you left it.
+  const list = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { const el = list.current!; el.scrollTop = at.current; const keep = () => { at.current = el.scrollTop }; el.addEventListener('scroll', keep, { passive: true }); return () => el.removeEventListener('scroll', keep) }, [])
   const suggested = settings.suggested.value, notes = settings.notes.value, parts = readLayout(settings.sections.value), names = (list: 'people' | 'payments') => { const all = store.active(list); return `${all.length}: ${all.map(i => i.name).join(', ')}` }
   const row = (page: Page, icon: string, color: number, title: string, detail: string) => <Item icon={icon} color={color} title={title} detail={detail} onClick={() => open(page)} arrow />
   // On top while something is wrong with it.
   const first = unsafe(), online = () => row('account', 'person', 0xA9CFFF, 'Google account', account.value === undefined ? unsafe() ? 'No copy online yet. Sign in' : 'Keep a copy online' : statusText())
-  return <Scroll top={<SheetBar title="Settings" close={close} />}><div class="col" style={{ gap: 20, padding: '8px 16px calc(24px + var(--bottom))' }}>
+  return <Scroll scroller={list as RefObject<HTMLDivElement>} top={<SheetBar title="Settings" close={close} />}><div class="col" style={{ gap: 20, padding: '8px 16px calc(24px + var(--bottom))' }}>
     {first && <Group rows={[online()]} />}
     <Group title="Look" rows={[
       row('appearance', 'appearance', 0xC5B4FF, 'Appearance', settings.appearance.value),

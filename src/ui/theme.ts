@@ -41,8 +41,8 @@ function paint(hex: number | undefined, dark: boolean): ImageData {
   const back = parts(dark ? 0x060607 : 0xF1F1F3), image = new ImageData(W, H), part = dark ? .26 : 1
   // Each of the four fields between the nine points is filled with small steps.
   const sum = new Float32Array(W * H * 4)
-  for (const [a, b, c, d] of [[0, 1, 3, 4], [1, 2, 4, 5], [3, 4, 6, 7], [4, 5, 7, 8]] as const) for (let i = 0; i <= 120; i++) for (let j = 0; j <= 240; j++) {
-    const u = i / 120, v = j / 240, at = (k: 0 | 1) => (points[a][k] * (1 - u) + points[b][k] * u) * (1 - v) + (points[c][k] * (1 - u) + points[d][k] * u) * v
+  for (const [a, b, c, d] of [[0, 1, 3, 4], [1, 2, 4, 5], [3, 4, 6, 7], [4, 5, 7, 8]] as const) for (let i = 0; i <= 60; i++) for (let j = 0; j <= 120; j++) {
+    const u = i / 60, v = j / 120, at = (k: 0 | 1) => (points[a][k] * (1 - u) + points[b][k] * u) * (1 - v) + (points[c][k] * (1 - u) + points[d][k] * u) * v
     const o = (Math.round(at(1) * (H - 1)) * W + Math.round(at(0) * (W - 1))) * 4, rgb = mix(mix(colors[a]!, colors[b]!, smooth(u)), mix(colors[c]!, colors[d]!, smooth(u)), smooth(v))
     for (let k = 0; k < 3; k++) sum[o + k]! += rgb[k]!
     sum[o + 3]!++
@@ -56,6 +56,11 @@ function paint(hex: number | undefined, dark: boolean): ImageData {
   }
   painted.set(key, image)
   return image
+}
+/** Has these ready before they are needed, one at a time, so opening a page does not wait for its light. */
+export function prepareGlow(all: (number | undefined)[]) {
+  const next = () => { const hex = all.shift(); if (hex === undefined) return; paint(hex, isDark.value); setTimeout(next, 60) }
+  setTimeout(next, 1500)
 }
 export { paint as paintGlow, W as glowWidth, H as glowHeight }
 export function useGlow(hex: number | undefined) {

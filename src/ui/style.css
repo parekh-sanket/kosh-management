@@ -104,8 +104,8 @@ svg { display: block; flex: none; }
 
 /* Bars that float over what scrolls. It blurs away gradually, with no line or cut. */
 .blur { position: absolute; left: 0; right: 0; z-index: -1; pointer-events: none; }
-.blur.top { top: 0; bottom: -10px; background: var(--bar); -webkit-backdrop-filter: blur(40px) saturate(1.8); backdrop-filter: blur(40px) saturate(1.8); -webkit-mask-image: linear-gradient(#000 93%, transparent); mask-image: linear-gradient(#000 93%, transparent); opacity: 0; transition: opacity var(--quick); }
-.blur.top.on { opacity: 1; background: var(--bar); }
+.blur.top { top: 0; bottom: -10px; background: var(--bar); -webkit-backdrop-filter: blur(40px) saturate(1.8); backdrop-filter: blur(40px) saturate(1.8); -webkit-mask-image: linear-gradient(#000 93%, transparent); mask-image: linear-gradient(#000 93%, transparent); opacity: 0; visibility: hidden; transition: opacity var(--quick), visibility var(--quick); }
+.blur.top.on { opacity: 1; visibility: visible; background: var(--bar); }
 .blur.bottom { bottom: 0; top: -34px; background: var(--low); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); -webkit-mask-image: linear-gradient(to top, #000 45%, transparent); mask-image: linear-gradient(to top, #000 45%, transparent); }
 
 /* Liquid */
@@ -119,13 +119,14 @@ svg { display: block; flex: none; }
 @keyframes roll { from { opacity: 0; transform: translateY(.45em); filter: blur(1.5px); } }
 @keyframes rise { from { transform: translateY(100%); } }
 @keyframes fall { to { transform: translateY(100%); } }
+@keyframes shrink { to { transform: scale(.9); opacity: 0; } }
 @keyframes grow { from { transform: scale(.6); opacity: 0; } }
 @keyframes pop { from { transform: scale(1.12); opacity: 0; } }
 @keyframes draw { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px 0 -20px 0); } }
-@keyframes fromright { from { transform: translateX(100%); opacity: 0; } }
-@keyframes fromleft { from { transform: translateX(-100%); opacity: 0; } }
-@keyframes toright { to { transform: translateX(100%); opacity: 0; } }
-@keyframes toleft { to { transform: translateX(-100%); opacity: 0; } }
+@keyframes fromright { from { transform: translateX(100%); } }
+@keyframes fromleft { from { transform: translateX(-100%); } }
+@keyframes toright { to { transform: translateX(100%); } }
+@keyframes toleft { to { transform: translateX(-100%); } }
 @keyframes bubble { from { transform: scale(.8); opacity: 0; } }
 .roll { display: inline-block; animation: roll calc(.36s * var(--span)) var(--snappy); }
 /* The unseen switch that makes an iPhone tick */
@@ -147,9 +148,10 @@ svg { display: block; flex: none; }
 .shade { position: absolute; inset: 0; background: light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .45)); animation: in calc(.35s * var(--pace)); }
 .sheet { position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--top) + 8px); border-radius: 34px 34px 0 0; overflow: hidden; isolation: isolate; background: var(--background); animation: rise calc(.38s * var(--span)) var(--smooth); display: flex; flex-direction: column; box-shadow: 0 -.5px 0 light-dark(transparent, rgb(255 255 255 / .16)); }
 .sheet.small-sheet { top: auto; max-height: calc(100% - var(--top) - 8px); padding-bottom: var(--bottom); }
-.closing > .shade { animation: out calc(.3s * var(--pace)) forwards; } .closing > .sheet { animation: fall calc(.34s * var(--span)) var(--smooth) forwards; } .closing { pointer-events: none; }
+/* What leaves gets quicker and quicker, and is gone before it is taken away. --fall is how fast the finger let go. */
+.closing > .shade { animation: out calc(.28s * var(--pace)) linear forwards; } .closing > .sheet { animation: fall calc(.3s * var(--pace)) var(--fall, cubic-bezier(.32, 0, .67, .6)) forwards; } .closing { pointer-events: none; }
 .menu { position: absolute; background: var(--panel); -webkit-backdrop-filter: blur(28px) saturate(1.5); backdrop-filter: blur(28px) saturate(1.5); box-shadow: 0 12px 56px rgb(0 0 0 / .35) !important; animation: grow calc(.26s * var(--span)) var(--snappy); display: flex; overflow: hidden; }
-.menu.closing, .ask.closing { animation: out calc(.14s * var(--pace)) forwards; }
+.menu.closing, .ask.closing { animation: shrink calc(.17s * var(--pace)) cubic-bezier(.4, 0, 1, 1) forwards; }
 .menu > .scroll { padding: 8px; }
 .menu > .scroll.more { -webkit-mask-image: linear-gradient(transparent, #000 14px calc(100% - 26px), transparent); mask-image: linear-gradient(transparent, #000 14px calc(100% - 26px), transparent); }
 .ask { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 300px; padding: 22px 16px 16px; border-radius: 30px; background: light-dark(rgb(250 250 252 / .92), rgb(36 36 39 / .9)); -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); animation: pop calc(.26s * var(--span)) var(--smooth); }
@@ -169,8 +171,10 @@ svg { display: block; flex: none; }
 .place.lifted .press:active { transform: none; opacity: 1; }
 
 /* What was saved, growing out of the camera area */
-.island { position: absolute; left: 50%; z-index: 80; translate: -50% 0; width: 125px; height: 37px; border-radius: 19px; background: #000; color: #fff; color-scheme: dark; overflow: hidden; opacity: 0; pointer-events: none; transition: width calc(.42s * var(--span)) var(--lively), height calc(.42s * var(--span)) var(--lively), border-radius calc(.3s * var(--pace)), opacity calc(.2s * var(--pace)) calc(.18s * var(--pace)); box-shadow: inset 0 0 0 1px transparent; }
+.island { position: absolute; left: 50%; z-index: 80; translate: -50% 0; width: 125px; height: 37px; border-radius: 19px; background: #000; color: #fff; color-scheme: dark; overflow: hidden; opacity: 0; pointer-events: none; touch-action: none; transition: width calc(.26s * var(--pace)) cubic-bezier(.4, 0, .6, 1), height calc(.26s * var(--pace)) cubic-bezier(.4, 0, .6, 1), border-radius calc(.26s * var(--pace)), opacity calc(.1s * var(--pace)) calc(.17s * var(--pace)); box-shadow: inset 0 0 0 1px transparent; }
 .island.on { width: min(361px, calc(100% - 24px)); border-radius: 34px; opacity: 1; pointer-events: auto; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2), 0 8px 18px rgb(0 0 0 / .25); transition: width calc(.42s * var(--span)) var(--lively), height calc(.42s * var(--span)) var(--lively), border-radius calc(.3s * var(--pace)), opacity .06s; }
+/* Its words go before it gets small, and come once there is room. */
+.island > .row { opacity: 0; transition: opacity calc(.08s * var(--pace)); } .island.on > .row { opacity: 1; transition: opacity calc(.18s * var(--pace)) calc(.06s * var(--pace)); }
 .two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 
 /* Charts that draw themselves */

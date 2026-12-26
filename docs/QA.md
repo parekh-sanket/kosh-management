@@ -2,6 +2,28 @@
 
 What was checked for a new feature, and every problem that was found. Newest first.
 
+## Closing without lag (26 December 2026)
+
+Measured frame by frame, also with a slowed down processor, and in Apple's engine. `tests/screens/closing.ts` checks it: the version before failed 8 of the first 14 checks.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | Springs were written as `linear()` with many points. Apple's engine then moves things on the same thread as all other work, so they stop when it is busy | Written as `cubic-bezier`, which it moves by itself. In a test with the thread blocked for 0.9 s, these went on |
+| 2 | Opening another category within 0.4 s after closing gave an invisible page, and Home did not answer. New since the round below | Fixed |
+| 3 | The add page was cut away, became an empty slab, and white when it came from + | It gets smaller and fades in one piece |
+| 4 | With the keyboard open it closed into the wrong place | It closes at its full height |
+| 5 | Settings and other pop-ups shot off, crawled, and were taken away before they were out of sight | They get quicker, and are gone first |
+| 6 | A pulled pop-up ignored how fast the finger was, and the page behind stayed dark | It goes on at that speed, and it gets lighter behind it |
+| 7 | The screen flashed bright when one pop-up took the place of another | It stays dark |
+| 8 | Menus and questions vanished without movement, and the words of the saved notice were cut off | They get smaller while they fade, and the words go first |
+| 9 | The saved notice could not be swiped away | Fixed |
+| 10 | Going back in Settings started at the top again | It is where you left it |
+| 11 | The light behind the add page was made while it opened | Made ahead, one colour at a time, with fewer steps |
+| 12 | Found while testing: the white shape behind the chosen tab could have come apart in place and width with the new springs | One movement for both |
+| 13 | Found while testing: after pulling a pop-up a little and letting it go back, X no longer faded what is behind it, and a very quick flick did nothing | Fixed |
+
+Not measured on a real iPhone.
+
 ## Movement everywhere (26 December 2026)
 
 `tests/screens/still.ts` does 45 things and reports every change of the screen without movement. `tests/screens/saving.ts` checks that the flight of a saved amount never delays, hides or loses anything: quick ones one after another, Undo, leaving in the middle, from every page, animations off and very slow. Expenses are stored at the tap on Done, as before.

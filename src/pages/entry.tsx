@@ -5,42 +5,42 @@ import { typedFrom, typedPaise, typedShown, typedSum } from '../core/money.ts'
 import { calm, confirm, entry, panel, question, settings, store, touch, type Entry } from '../ui/app.ts'
 import { DateDropdown, Dropdown, Options, PersonPicker } from '../ui/dropdown.tsx'
 import { farewell, Keypad } from '../ui/keypad.tsx'
-import { moves, still } from '../ui/motion.ts'
+import { moves, pause, still } from '../ui/motion.ts'
 import { fly, follow, into, land, setOff } from '../ui/flow.ts'
 import { sweep } from '../ui/sweep.ts'
 import { surface } from '../ui/theme.ts'
 import { Amount, Button, categoryOptions, CategoryIcon, Chevron, Glow, IconButton, InputField, keepTyping, Segments } from '../ui/parts.tsx'
 import { money } from '../core/money.ts'
 
-/** Opens the amount page out of the card that was tapped, and closes it back into the same place. */
+/** Opens the amount page out of the card that was tapped, and closes it back into the same place. The whole page gets smaller and
+    fades, in one piece: only movement and fading, which a phone can always do smoothly. */
 export function EntryHost() {
-  const want = entry.value, [shown, setShown] = useState(want), box = useRef<HTMLDivElement>(null), tint = useRef<HTMLDivElement>(null)
+  const want = entry.value, [shown, setShown] = useState(want), box = useRef<HTMLDivElement>(null), tall = useRef(0)
   const current = want ?? shown
   useLayoutEffect(() => {
     if (!current) return
-    const el = box.current!, o = current.origin, W = el.offsetWidth, H = el.offsetHeight
-    const small = o ? `inset(${o.y}px ${W - o.x - o.width}px ${H - o.y - o.height}px ${o.x}px round ${o.radius}px)` : '', full = 'inset(0px 0px 0px 0px round 0px)'
-    if (want) {
-      setShown(want)
-      if (still()) return
-      if (!o) { el.animate([{ opacity: 0 }, { opacity: 1 }], moves(160)); return }
-      el.animate([{ clipPath: small }, { clipPath: full }], moves(340))
-      tint.current!.animate([{ opacity: 1 }, { opacity: 0 }], moves(260))
-      return
-    }
-    const gone = () => setShown(now => now === current ? undefined : now)
-    if (still()) { gone(); return }
-    // It takes on the colour of the card while it gets small, so it becomes the card again.
-    const time = { ...moves(240), fill: 'forwards' as const }
-    if (o) { tint.current!.animate([{ opacity: 0 }, { opacity: 1, offset: .28 }, { opacity: 1 }], { ...time, easing: 'linear' }); el.animate([{ opacity: 1 }, { opacity: 1, offset: .5 }, { opacity: 0 }], { ...time, easing: 'linear' }) }
-    const leaving = o ? el.animate([{ clipPath: full }, { clipPath: small }], time) : el.animate([{ opacity: 1 }, { opacity: 0 }], { ...moves(150), fill: 'forwards' })
-    leaving.onfinish = gone
-    return () => leaving.cancel()
+    const el = box.current!, o = current.origin, W = el.offsetWidth, gone = () => setShown(now => now === current ? undefined : now)
+    // While the keyboard is open the page is lower. It closes at its full height.
+    tall.current = Math.max(tall.current, el.offsetHeight)
+    if (want) setShown(want)
+    if (still()) { if (!want) gone(); return }
+    const s = o ? Math.min(Math.max(o.width / W, .3), 1) : 1, small = o ? `translate(${o.x + (o.width - W * s) / 2}px, ${o.y + (o.height - tall.current * s) / 2}px) scale(${s})` : 'none'
+    Object.assign(el.style, { transformOrigin: '0 0', borderRadius: '44px', ...(want ? {} : { height: `${tall.current}px`, bottom: 'auto' }) })
+    const linear = { fill: 'both' as const, easing: 'linear' }, all = want ? [
+      el.animate([{ transform: small }, { transform: 'none' }], moves(o ? 240 : 0)),
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { ...linear, duration: pause(o ? 110 : 160) }),
+    ] : [
+      el.animate([{ transform: 'none' }, { transform: small }], { duration: pause(300), easing: 'cubic-bezier(.35, .1, .15, 1)', fill: 'both' }),
+      el.animate([{ opacity: 1 }, { opacity: 1, offset: .15 }, { opacity: 0, offset: .65 }, { opacity: 0 }], { ...linear, duration: pause(300) }),
+    ]
+    // By the clock as well, so a page that is closed can never stay.
+    const end = setTimeout(want ? () => { el.style.borderRadius = '' } : gone, pause(want ? 400 : 320))
+    // All of them: what is left of closing would hide the next page.
+    return () => { clearTimeout(end); for (const a of all) a.cancel(); Object.assign(el.style, { borderRadius: '', height: '', bottom: '' }) }
   }, [want])
   if (!current) return null
   return <div ref={box} class="fill" style={{ zIndex: 10, isolation: 'isolate', background: 'var(--background)', overflow: 'hidden', pointerEvents: want ? 'auto' : 'none' }} role="dialog" aria-modal="true">
     <EntryPage key={current.id} entry={current} />
-    <div ref={tint} class="fill" style={{ opacity: 0, pointerEvents: 'none', background: `linear-gradient(${current.origin?.color ?? 'transparent'} 0 0), var(--background)` }} />
   </div>
 }
 

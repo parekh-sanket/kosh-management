@@ -7,6 +7,8 @@ import { Ask, IslandNotice, OpenDropdown, Sheets } from './ui/overlays.tsx'
 import { Glow } from './ui/parts.tsx'
 import { startAccount } from './online/account.ts'
 import { startPhone } from './ui/phone.ts'
+import { hexOf } from './core/model.ts'
+import { prepareGlow } from './ui/theme.ts'
 import { TabBar } from './ui/tabbar.tsx'
 import { Budgets } from './pages/budgets.tsx'
 import { EntryHost } from './pages/entry.tsx'
@@ -31,3 +33,4 @@ const first = demo === null ? undefined : (await import('./demo.ts')).demoData(N
 await store.load(first && (() => first))
 startAccount()
 render(<App />, document.getElementById('app')!)
+prepareGlow([...new Set(store.active('categories').map(hexOf))])

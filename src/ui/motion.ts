@@ -18,12 +18,9 @@ const spring = (bounce = 0) => (t: number) => {
   const swing = Math.sqrt(1 - hold * hold)
   return 1 - Math.exp(-hold * turn) * (Math.cos(swing * turn) + hold / swing * Math.sin(swing * turn))
 }
-/** The same spring for CSS. An older iPhone gets a plain curve. */
-const css = (bounce: number) => {
-  const move = spring(bounce), line = `linear(${Array.from({ length: 41 }, (_, i) => move(i / 40).toFixed(4)).join()})`
-  return CSS.supports('transition-timing-function', line) ? line : bounce > .2 ? 'cubic-bezier(.3, 1.5, .5, 1)' : 'cubic-bezier(.2, .8, .2, 1)'
-}
-const springs = { smooth: css(0), snappy: css(.15), lively: css(.22), springy: css(.37) }
+/** The same springs for CSS, as curves of four numbers. Not as linear() with many points: an iPhone then moves things itself, by
+    hand, and they stop whenever the app has something else to do. These it hands over, and they stay smooth whatever happens. */
+const springs = { smooth: 'cubic-bezier(.262, .563, .044, 1)', snappy: 'cubic-bezier(.268, .493, .001, 1.16)', lively: 'cubic-bezier(.292, .614, 0, 1.175)', springy: 'cubic-bezier(.354, .956, 0, 1.174)' }
 export function setPace(to: number) {
   pace = to
   const { style } = document.documentElement

@@ -149,10 +149,11 @@ export function useSlider(row: RefObject<HTMLDivElement | null>, chosen: unknown
     const box = row.current, back = box?.querySelector<HTMLElement>(':scope > .slider'), on = box?.querySelector<HTMLElement>(':scope > [aria-pressed=true]')
     if (!box || !back || !on) return
     const items = [...box.querySelectorAll<HTMLElement>(':scope > button')], places = items.map(i => i.offsetLeft), old = last.current, x = on.offsetLeft, width = on.offsetWidth
-    back.style.transform = `translateX(${x}px)`; back.style.width = `${width}px`
+    back.style.transform = `translateX(${x}px)`; back.style.transformOrigin = '0 0'; back.style.width = `${width}px`
     const ease = moves(180, .15)
     if (old && old.x !== x) {
-      back.animate([{ transform: `translateX(${old.x}px)`, width: `${old.width}px` }, { transform: `translateX(${x}px)`, width: `${width}px` }], ease)
+      // Place and width in one movement, so they can never come apart.
+      back.animate([{ transform: `translateX(${old.x}px) scaleX(${old.width / width})` }, { transform: `translateX(${x}px) scaleX(1)` }], ease)
       items.forEach((item, i) => { const by = (old.places[i] ?? places[i]!) - places[i]!; if (by && item !== on) item.animate([{ transform: `translateX(${by}px)` }, { transform: 'none' }], ease) })
     }
     last.current = { x, width, places }

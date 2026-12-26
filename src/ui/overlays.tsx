@@ -19,10 +19,11 @@ function Sheet({ layer, first }: { layer: Layer; first: boolean }) {
   useEffect(() => {
     // Pull it down to close it, from anywhere that is not scrolled itself.
     const el = sheet.current!
-    let y = 0, x = 0, at = 0, state = 0, id = 0
+    let y = 0, x = 0, at = 0, state = 0, id = 0, trail: [number, number][] = []
+    const shade = el.previousElementSibling as HTMLElement
     // Only the finger that began. Another one, like the thumb that holds the phone, changes nothing.
     const mine = (all: TouchList) => [...all].find(t => t.identifier === id)
-    const start = (e: TouchEvent) => { if (state === 2) return; const t = e.touches[0]!; y = t.clientY; x = t.clientX; at = e.timeStamp; id = t.identifier; state = e.touches.length === 1 && !(e.target as Element).closest('input, .place') ? 1 : 0 }
+    const start = (e: TouchEvent) => { if (state === 2) return; const t = e.touches[0]!; y = t.clientY; x = t.clientX; at = e.timeStamp; id = t.identifier; trail = []; state = e.touches.length === 1 && !(e.target as Element).closest('input, .place') ? 1 : 0 }
     const move = (e: TouchEvent) => {
       const t = mine(e.touches)
       if (!state || !t) return
@@ -35,23 +36,33 @@ function Sheet({ layer, first }: { layer: Layer; first: boolean }) {
       }
       e.preventDefault()
       el.style.transform = `translateY(${Math.max(dy, 0)}px)`
+      // It gets lighter behind it the further it is pulled.
+      shade.style.animation = 'none'; shade.style.opacity = String(1 - Math.max(dy, 0) / el.offsetHeight)
+      trail.push([e.timeStamp, t.clientY]); while (trail[1] && e.timeStamp - trail[1][0] > 80) trail.shift()
+      // A quick flick can come as one single step. What was before it counts as 80 ms ago at most.
+      trail[0]![0] = Math.max(trail[0]![0], e.timeStamp - 80)
     }
     const end = (e: TouchEvent) => {
       const t = mine(e.changedTouches)
       if (state !== 2 || !t) return
       state = 0
-      const dy = t.clientY - y
+      // How fast the finger was at the end, not on the whole way.
+      const dy = t.clientY - y, [then, from] = trail[0] ?? [at, y], speed = (t.clientY - from) / Math.max(e.timeStamp - then, 1), left = el.offsetHeight - dy
       el.style.animation = ''
-      if (dy > 130 || dy > 40 && dy / Math.max(e.timeStamp - at, 1) > .6) close()
-      else { el.style.animation = 'none'; el.style.transition = 'transform calc(.28s * var(--span)) var(--smooth)'; el.style.transform = '' }
+      if (speed > -.2 && dy > 130 || dy > 24 && speed > .5) {
+        // Goes on as fast as the finger let go of it.
+        el.style.setProperty('--fall', `cubic-bezier(.32, ${(.32 * Math.min(Math.max(speed * 300 / left, 0), 2)).toFixed(2)}, .67, .75)`)
+        shade.animate([{ opacity: shade.style.opacity }, { opacity: 0 }], { duration: pause(260), fill: 'forwards' }); close()
+      }
+      else { el.style.animation = 'none'; el.style.transition = 'transform calc(.28s * var(--span)) var(--smooth)'; el.style.transform = ''; shade.style.transition = 'opacity calc(.28s * var(--pace))'; shade.style.opacity = '' }
     }
     el.addEventListener('touchstart', start, { passive: true }); el.addEventListener('touchmove', move, { passive: false }); el.addEventListener('touchend', end); el.addEventListener('touchcancel', end)
     return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end) }
   }, [])
-  useLayoutEffect(() => { if (layer.closing) sheet.current!.style.animation = '' }, [layer.closing])
+  useLayoutEffect(() => { if (!layer.closing) return; const el = sheet.current!, shade = el.previousElementSibling as HTMLElement; el.style.animation = ''; if (!shade.style.opacity) shade.style.animation = '' }, [layer.closing])
   return <div class={cx('fill', layer.closing && 'closing')} style={{ zIndex: 20 }}>
     {/* The page is dimmed once, however many pop-ups are open. */}
-    <div class="shade" style={first ? {} : { background: 'none' }} onClick={close} />
+    <div class="shade" style={!first ? { background: 'none' } : layer.instead && !layer.closing ? { animation: 'none' } : {}} onClick={close} />
     <div ref={sheet} class={cx('sheet', layer.small && 'small-sheet')} role="dialog" aria-modal="true">{layer.draw(close)}</div>
   </div>
 }
@@ -61,7 +72,7 @@ export const Sheets = () => <>{layers.value.map((l, i) => <Sheet key={l.id} laye
 function useFading<T>(open: T | undefined): [T | undefined, boolean] {
   const last = useRef(open), [, again] = useState(0)
   if (open) last.current = open
-  useEffect(() => { if (open || !last.current) return; const t = setTimeout(() => { last.current = undefined; again(n => n + 1) }, pause(140)); return () => clearTimeout(t) }, [open])
+  useEffect(() => { if (open || !last.current) return; const t = setTimeout(() => { last.current = undefined; again(n => n + 1) }, pause(210)); return () => clearTimeout(t) }, [open])
   return [open ?? last.current, !open]
 }
 
@@ -82,7 +93,7 @@ function OpenPanel({ panel: p, closing }: { panel: Panel; closing: boolean }) {
     if (on) el.scrollTop = on.offsetTop - (el.clientHeight - on.offsetHeight) / 2
   }, [])
   return <div class="fill" style={{ zIndex: 60, pointerEvents: closing ? 'none' : 'auto' }} inert={closing}>
-    <div style={{ position: 'absolute', inset: 0, background: 'var(--shade)', animation: closing ? 'out calc(.14s * var(--pace)) forwards' : 'in calc(.2s * var(--pace))' }} onClick={closePanel} />
+    <div style={{ position: 'absolute', inset: 0, background: 'var(--shade)', animation: closing ? 'out calc(.17s * var(--pace)) forwards' : 'in calc(.2s * var(--pace))' }} onClick={closePanel} />
     {/* The second half of a double tap lands here, on top of the button. */}
     <button type="button" aria-hidden="true" tabIndex={-1} style={{ position: 'absolute', left: b.x, top: b.y, width: b.width, height: b.height }} onClick={() => { closePanel(); if (performance.now() - p.opened < twice) p.twice?.() }} />
     <div class={cx('menu card glass', closing && 'closing')} style={{ background: 'var(--panel)', left: Math.min(Math.max(x, 12), Math.max(12, size.width - width - 12)), width, ...(below ? { top: b.y + b.height + 8 } : { bottom: size.height - b.y + 8 }), maxHeight: Math.min(400, Math.max(120, room - 24)), transformOrigin: `${middle ? 50 : right ? 100 : 0}% ${below ? 0 : 100}%` }} role="dialog">
