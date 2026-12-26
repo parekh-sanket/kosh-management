@@ -1,10 +1,11 @@
 import { signal } from '@preact/signals'
-import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Kind } from '../core/insights.ts'
 import { money, whole } from '../core/money.ts'
 import { shortened } from '../core/model.ts'
 import { undoMessage } from '../core/store.ts'
 import { closeLayer, closePanel, edit, entry, layers, panel, question, root, screen, show, store, twice, type Layer, type Panel } from './app.ts'
+import { pause } from './motion.ts'
 import { budgetTitle } from './liquid.tsx'
 import { BudgetPicture, Button, CategoryIcon, cx } from './parts.tsx'
 
@@ -51,10 +52,18 @@ function Sheet({ layer, first }: { layer: Layer; first: boolean }) {
 }
 export const Sheets = () => <>{layers.value.map((l, i) => <Sheet key={l.id} layer={l} first={!i} />)}</>
 
+/** What was open a moment ago stays while it fades out. It takes no taps by then. */
+function useFading<T>(open: T | undefined): [T | undefined, boolean] {
+  const last = useRef(open), [, again] = useState(0)
+  if (open) last.current = open
+  useEffect(() => { if (open || !last.current) return; const t = setTimeout(() => { last.current = undefined; again(n => n + 1) }, pause(140)); return () => clearTimeout(t) }, [open])
+  return [open ?? last.current, !open]
+}
+
 // MARK: The open drop-down
 
 /** Next to the button it came from, and never off the screen. */
-function OpenPanel({ panel: p }: { panel: Panel }) {
+function OpenPanel({ panel: p, closing }: { panel: Panel; closing: boolean }) {
   const list = useRef<HTMLDivElement>(null), size = { width: root().offsetWidth, height: root().offsetHeight }, b = p.box
   // Opens towards the side with more room.
   const below = b.y + b.height / 2 < size.height / 2, right = b.x + b.width > size.width * .75, room = below ? size.height - b.y - b.height : b.y
@@ -67,26 +76,26 @@ function OpenPanel({ panel: p }: { panel: Panel }) {
     const on = el.querySelector<HTMLElement>('[aria-pressed=true]')
     if (on) el.scrollTop = on.offsetTop - (el.clientHeight - on.offsetHeight) / 2
   }, [])
-  return <div class="fill" style={{ zIndex: 60 }}>
-    <div style={{ position: 'absolute', inset: 0, background: 'var(--shade)', animation: 'in calc(.2s * var(--pace))' }} onClick={closePanel} />
+  return <div class="fill" style={{ zIndex: 60, pointerEvents: closing ? 'none' : 'auto' }} inert={closing}>
+    <div style={{ position: 'absolute', inset: 0, background: 'var(--shade)', animation: closing ? 'out calc(.14s * var(--pace)) forwards' : 'in calc(.2s * var(--pace))' }} onClick={closePanel} />
     {/* The second half of a double tap lands here, on top of the button. */}
     <button type="button" aria-hidden="true" tabIndex={-1} style={{ position: 'absolute', left: b.x, top: b.y, width: b.width, height: b.height }} onClick={() => { closePanel(); if (performance.now() - p.opened < twice) p.twice?.() }} />
-    <div class="menu card glass" style={{ background: 'var(--panel)', left: Math.min(Math.max(x, 12), Math.max(12, size.width - width - 12)), width, ...(below ? { top: b.y + b.height + 8 } : { bottom: size.height - b.y + 8 }), maxHeight: Math.min(400, Math.max(120, room - 24)), transformOrigin: `${middle ? 50 : right ? 100 : 0}% ${below ? 0 : 100}%` }} role="dialog">
+    <div class={cx('menu card glass', closing && 'closing')} style={{ background: 'var(--panel)', left: Math.min(Math.max(x, 12), Math.max(12, size.width - width - 12)), width, ...(below ? { top: b.y + b.height + 8 } : { bottom: size.height - b.y + 8 }), maxHeight: Math.min(400, Math.max(120, room - 24)), transformOrigin: `${middle ? 50 : right ? 100 : 0}% ${below ? 0 : 100}%` }} role="dialog">
       <div ref={list} class="scroll" style={{ position: 'relative' }}>{p.draw(closePanel)}</div>
     </div>
   </div>
 }
-export const OpenDropdown = () => panel.value ? <OpenPanel key={panel.value.opened} panel={panel.value} /> : null
+export function OpenDropdown() { const [p, closing] = useFading(panel.value); return p ? <OpenPanel key={p.opened} panel={p} closing={closing} /> : null }
 
 // MARK: Questions
 
 export function Ask() {
-  const q = question.value
+  const [q, closing] = useFading(question.value)
   if (!q) return null
   const answer = (run?: () => void) => { question.value = undefined; run?.() }
-  return <div class="fill" style={{ zIndex: 70 }}>
+  return <div class={cx('fill', closing && 'closing')} style={{ zIndex: 70 }} inert={closing}>
     <div class="shade" style={{ animationDuration: 'calc(.15s * var(--pace))', background: 'rgb(0 0 0 / .35)' }} />
-    <div class="ask glass" role="alertdialog" aria-label={q.title}>
+    <div class={cx('ask glass', closing && 'closing')} role="alertdialog" aria-label={q.title}>
       <div class="col" style={{ gap: 6, padding: '0 8px 18px', overflowWrap: 'anywhere' }}><span class="heading b">{q.title}</span>{q.text && <span class="m" style={{ lineHeight: 1.3 }}>{q.text}</span>}</div>
       <div class={q.buttons.length === 2 ? 'grid2' : 'col'} style={{ gap: 8 }}>
         {q.buttons.map(b => <Button key={b.name} class={cx('pill b', b.red && 'red')} style={{ minHeight: 48, padding: '6px 14px', background: 'color-mix(in srgb, var(--ink) 10%, transparent)' }} onClick={() => answer(b.run)}><span class="center">{b.name}</span></Button>)}

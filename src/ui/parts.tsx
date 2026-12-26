@@ -1,4 +1,4 @@
-import { moves } from './motion.ts'
+import { moves, pause, still } from './motion.ts'
 import { useSignal, type Signal } from '@preact/signals'
 import { memo } from 'preact/compat'
 import type { ButtonHTMLAttributes, ComponentChildren, CSSProperties, HTMLAttributes, RefObject } from 'preact'
@@ -72,16 +72,47 @@ export const BudgetPicture = ({ categoryID, person, size = 38 }: { categoryID?: 
 
 // MARK: Text
 
-/** The rupee sign and the paise stay quiet, so the rupees are what you read. With `roll`, digits that change roll in. */
-export function Amount({ text, paise, size, max, roll, class: c, style }: { text?: string; paise?: number; size: number; max?: number; roll?: boolean; class?: string; style?: Style }) {
+/** The rupee sign and the paise stay quiet, so the rupees are what you read. With `roll`, digits that change roll in. With `typed`, each one turns into place like a wheel while you type. */
+export function Amount({ text, paise, size, max, roll, typed: wheel, class: c, style }: { text?: string; paise?: number; size: number; max?: number; roll?: boolean; typed?: boolean; class?: string; style?: Style }) {
   const all = text ?? money(paise ?? 0), minus = all.startsWith('-'), [rupees = '', ...rest] = all.replace(/^-?₹/, '').split('.')
   const isPaise = rest.length > 0 && /^\d*$/.test(rest.join('.')), main = isPaise || !rest.length ? rupees : `${rupees}.${rest.join('.')}`, fraction = isPaise ? '.' + rest.join('') : ''
   // About how wide it will be, so a long amount gets smaller letters instead of being cut.
   const letters = [...main + fraction].reduce((sum, l) => sum + (/[,.]/.test(l) ? .28 : .61), .55 + (minus ? .4 : 0)), at = max ? Math.min(size, Math.max(size * .4, max / letters)) : size
   const digits = (word: string, muted?: boolean) => roll ? [...word].map((l, i) => <span key={`${word.length - i}${l}`} class={cx('roll', muted && 'm')}>{l}</span>) : muted ? <span class="m">{word}</span> : word
-  return <span class={cx('b', c)} aria-label={all} style={{ fontSize: at, lineHeight: 1.19, whiteSpace: 'nowrap', letterSpacing: at > 30 ? -at * .02 : at > 18 ? -.3 : 0, ...style }}>
-    {minus && '-'}<span class="m" style={{ fontSize: '.68em', marginRight: '.13em' }}>₹</span>{digits(main)}{fraction && digits(fraction, true)}
-  </span>
+  const look = { fontSize: at, lineHeight: 1.19, whiteSpace: 'nowrap', letterSpacing: at > 30 ? -at * .02 : at > 18 ? -.3 : 0, ...style }, sign = <>{minus && '-'}<span class="m" style={{ fontSize: '.68em', marginRight: '.13em' }}>₹</span></>
+  if (wheel) return <Wheels class={cx('b', c)} all={all} size={at} style={look} sign={sign} main={main} fraction={fraction} />
+  return <span class={cx('b', c)} aria-label={all} style={look}>{sign}{digits(main)}{fraction && digits(fraction, true)}</span>
+}
+/** The digits before this one, which pass by on the wheel. */
+const passing = (l: string) => [3, 2, 1].map(by => (Number(l) + 10 - by) % 10).join('\n')
+/** Only turns when it is new. What was there when the page opened stands still. */
+function Wheel({ digit, muted, turns }: { digit: string; muted: boolean | undefined; turns: boolean }) {
+  const [turn] = useState(turns)
+  return <span class={cx('wheel', muted && 'm')}><span class={turn ? 'turn' : ''} data-passing={turn ? passing(digit) : undefined}>{digit}</span></span>
+}
+/** An amount while it is typed. A new digit turns into place, a deleted one drops out, and the rest makes room. The amount itself is right at once. */
+function Wheels({ all, size, sign, main, fraction, style, class: c }: { all: string; size: number; sign: ComponentChildren; main: string; fraction: string; style: Style; class: string }) {
+  const box = useRef<HTMLSpanElement>(null), last = useRef<{ all: string; width: number; size: number }>(undefined), running = useRef<Animation>(undefined)
+  useLayoutEffect(() => {
+    const el = box.current!, old = last.current, width = el.offsetWidth
+    last.current = { all, width, size }
+    if (!old || old.all === all || still()) return
+    // It stays in the middle, so what is there already glides aside, from wherever it is right now.
+    const now = running.current?.playState === 'running' ? new DOMMatrix(getComputedStyle(el).transform) : new DOMMatrix(), scale = old.size / size * now.a, x = (width * scale - old.width * now.a) / 2 + now.e
+    running.current?.cancel()
+    running.current = el.animate([{ transform: `translateX(${x}px) scale(${scale})` }, { transform: 'none' }], moves(150))
+    const plain = (text: string) => text.replace(/[^\d.]/g, ''), was = plain(old.all), is = plain(all)
+    if (was.length !== is.length + 1 || !was.startsWith(is)) return
+    const gone = document.createElement('span')
+    gone.className = 'gone'; gone.dataset.digit = was.at(-1)!; gone.style.left = `${width}px`
+    el.append(gone)
+    gone.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(.5em)', opacity: 0 }], { duration: pause(170), easing: 'ease-in', fill: 'forwards' })
+    setTimeout(() => gone.remove(), pause(170))
+  }, [all, size])
+  // Counted from the left, where typing starts, so a digit keeps its wheel when a comma comes in between.
+  let n = 0
+  const wheels = (word: string, muted?: boolean) => [...word].map((l, i) => /\d/.test(l) ? <Wheel key={`${n++}${l}`} digit={l} muted={muted} turns={!!last.current} /> : <span key={`${muted ? 'p' : ''}${l}${word.length - i}`} class={cx(muted && 'm')}>{l}</span>)
+  return <span ref={box} class={c} aria-label={all} style={{ position: 'relative', display: 'inline-block', ...style }}>{sign}{wheels(main)}{fraction && wheels(fraction, true)}</span>
 }
 /** The size a line of text needs to fit, for words that must never be cut. */
 export const fit = (text: string, size: number, width: number, least = .65) => Math.max(size * least, Math.min(size, width / (text.length * .5)))

@@ -39,6 +39,8 @@ export const settings = {
   homeTop: setting<typeof homeTops[number]>('homeTop', 'Ball', oneOf(homeTops, 'Ball')),
   perRow: setting<number>('homeCardsPerRow', 2, oneOf<number>(cardsPerRow, 2)),
   suggested: setting<number>('homeSuggestedCards', 3, oneOf(suggestedCounts, 3)),
+  /** A light tick under the finger for every key. */
+  vibration: setting<boolean>('vibration', true, v => v !== false),
   notes: setting<number>('noteSuggestions', 5, oneOf(noteCounts, 5)),
   warnAt: setting<number>('warnAt', 80, oneOf(warnChoices, 80)),
   /** The order of the Overview, like "months,trend,-calendar". */
@@ -130,4 +132,6 @@ export function boxOf(el: Element): Box {
 export const originOf = (el: Element, color: string, radius: number): Origin => ({ ...boxOf(el), color, radius })
 /** Whether a keyboard on the screen covers the keypad. A computer has none. */
 export const touch = matchMedia('(pointer: coarse)').matches
+/** Any iPhone or iPad. Only there a page can be put on the Home Screen this way. */
+export const iPhone = touch && 'standalone' in navigator
 export type { Lists }

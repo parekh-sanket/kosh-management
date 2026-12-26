@@ -20,5 +20,5 @@ export const TopBar = ({ compact, toTop, children }: { compact?: Compact | undef
 /** A page that scrolls underneath its bars. Once the big total is out of sight, the bar shows a small one. */
 export function ScrollPage({ compact, right, children, scroller }: { compact: Compact; right: ComponentChildren; children: ComponentChildren; scroller?: RefObject<HTMLDivElement | null> }) {
   const own = useRef<HTMLDivElement>(null), at = scroller ?? own, [step, setStep] = useState(0)
-  return <div class="fill"><Scroll scroller={at as RefObject<HTMLDivElement>} onStep={setStep} top={<TopBar compact={step === 2 ? compact : undefined} toTop={() => at.current?.scrollTo({ top: 0, behavior: 'smooth' })}>{right}</TopBar>} bottom={<div style={{ height: 'calc(76px + var(--bottom))' }} />}>{children}</Scroll></div>
+  return <div class="fill"><Scroll scroller={at as RefObject<HTMLDivElement>} onStep={setStep} top={<TopBar compact={step === 2 ? compact : undefined} toTop={() => at.current?.scrollTo({ top: 0, behavior: 'smooth' })}>{right}</TopBar>} bottom={<div class="under-tabs" style={{ height: 'calc(76px + var(--bottom))' }} />}>{children}</Scroll></div>
 }

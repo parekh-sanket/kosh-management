@@ -16,7 +16,7 @@ Look here before making anything. Each is made in Preact with TypeScript. The wo
 | `ChipRow` | Many choices in one row to swipe: people, categories |
 | `PeopleChips` | Any number of people |
 | `Card` | A glass card with a title. With `open` it has an arrow |
-| `Amount` | An amount with a quiet rupee sign |
+| `Amount` | An amount with a quiet rupee sign. `roll` for totals that change, `typed` while typing: digits turn in like a wheel |
 | `AppIcon`, `Sign`, `Chevron`, `Tick` | Icons and small signs |
 | `IconTile`, `CategoryIcon`, `ChoiceIcon`, `BudgetPicture` | An icon on its glass tile |
 | `IconGrid` | Icons to pick from |
@@ -45,6 +45,7 @@ Look here before making anything. Each is made in Preact with TypeScript. The wo
 | `ScrollPage` | `src/ui/topbar.tsx` | A main page. Its top bar gets small when you scroll |
 | `TabBar` | `src/ui/tabbar.tsx` | The bar at the bottom, and the + |
 | `Swipe` | `src/ui/move.tsx` | A row with actions behind it |
+| `sweep` | `src/ui/sweep.ts` | Deletes something with a `data-key`: it is swiped away and the others close the gap. Use it for every delete |
 | `ReorderList`, `useReorder` | `src/ui/move.tsx` | Hold and drag into another order |
 | `Keypad` | `src/ui/keypad.tsx` | Typing an amount, with + and the key that saves |
 

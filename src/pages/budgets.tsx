@@ -1,3 +1,4 @@
+import { sweep } from '../ui/sweep.ts'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { addDays, addMonths, dayMonth, monthName, monthRange, shortDayTitle, startOfDay } from '../core/dates.ts'
@@ -68,7 +69,7 @@ function Other({ who, now }: { who: string | undefined; now: number }) {
 function Glass({ budget: b, wide, pour, now }: { budget: Budget; wide?: boolean; pour: string; now: number }) {
   const see = () => showExpenses(newFilter({ ...(b.person ? { person: b.person } : {}), ...(b.categoryID ? { categoryID: b.categoryID } : {}), ...(b.period !== 1 ? { when: 'custom', from: budgetRange(b, now).from } : {}) }))
   const hold = useHold(500, el => menu(el, [{ name: 'Change', sign: 'sliders', run: () => editBudget(b) }, { name: 'See expenses', sign: 'lines', run: see }]))
-  return <Button class="glass card" style={{ overflow: 'hidden', width: '100%', minWidth: 0 }} {...hold} onClick={() => editBudget(b)}><BudgetGlass budget={b} {...(wide ? { wide } : {})} pour={pour} now={now} /></Button>
+  return <Button data-key={b.id} class="glass card" style={{ overflow: 'hidden', width: '100%', minWidth: 0 }} {...hold} onClick={() => editBudget(b)}><BudgetGlass budget={b} {...(wide ? { wide } : {})} pour={pour} now={now} /></Button>
 }
 /** An empty glass, waiting for a limit on all spending. */
 const Start = ({ who }: { who: string | undefined }) => <Button class="glass card col center" style={{ minHeight: 168, gap: 10, alignItems: 'center', justifyContent: 'center' }} onClick={() => editBudget(who ? { person: who } : {})}>
@@ -78,7 +79,7 @@ const Action = ({ icon, title, onClick }: { icon: string; title: string; onClick
 /** An amount with the sum under it while adding up. It hangs below, so nothing moves. */
 export function Typed({ text, size, drop, sumSize = 15 }: { text: string; size: number; drop: number; sumSize?: number }) {
   const sum = typedSum(text)
-  return <span class="center" style={{ position: 'relative', opacity: typedPaise(text) ? 1 : .35 }}><Amount text={typedShown(text)} size={size} max={330} />
+  return <span class="center" style={{ position: 'relative', opacity: typedPaise(text) ? 1 : .35 }}><Amount text={typedShown(text)} size={size} max={330} typed />
     {sum && <span class="m" style={{ position: 'absolute', left: '50%', bottom: -drop, width: 330, translate: '-50% 0', fontSize: sumSize, overflow: 'hidden', whiteSpace: 'nowrap', display: 'flex', justifyContent: sum.length > 40 ? 'flex-end' : 'center' }}><span style={{ flex: 'none' }}>{sum}</span></span>}</span>
 }
 /** The page inside a pop-up with a keypad at its bottom. */
@@ -115,12 +116,12 @@ function BudgetEditor({ budget: first, month, close }: { budget: Budget; month: 
     setTimeout(() => { show(b.person); calm(); close() }, farewell())
   }
   const remove = () => {
-    const all = () => { store.deleteBudget(old!); close() }, here = block(now), counted = old!.period ? amountIn(old!, here - 1) > 0 || !!old!.amounts?.some(s => s.from < here && s.paise > 0) : budgetRange(old!, now).from < current
+    const all = () => sweep(old!.id, () => { store.deleteBudget(old!); close() }), here = block(now), counted = old!.period ? amountIn(old!, here - 1) > 0 || !!old!.amounts?.some(s => s.from < here && s.paise > 0) : budgetRange(old!, now).from < current
     const kept = counted && store.firstDate !== undefined && store.firstDate < monthStart(here), next = nextChange(old!, now)
     // Something to keep: it also counted in months that are over.
     if (old!.period && kept && (inForce(old!, now) || next)) question.value = {
       title: 'Stop or delete this budget?', text: `Your expenses stay. Stopping keeps it for the months before ${monthName(monthStart(here))}.`,
-      buttons: [{ name: `Stop from ${blockName(monthStart(here), old!.period)}`, run: () => { store.stopBudget(old!, here); close() } }, { name: 'Delete everything', red: true, run: all }, { name: 'Cancel' }],
+      buttons: [{ name: `Stop from ${blockName(monthStart(here), old!.period)}`, run: () => sweep(old!.id, () => { store.stopBudget(old!, here); close() }) }, { name: 'Delete everything', red: true, run: all }, { name: 'Cancel' }],
     }
     else confirm(kept ? 'Delete this budget? It also goes from the months it was for. Your expenses stay.' : 'Delete this budget? Your expenses stay.', undefined, 'Delete', all)
   }

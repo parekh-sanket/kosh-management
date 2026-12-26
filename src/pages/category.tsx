@@ -1,3 +1,4 @@
+import { sweep } from '../ui/sweep.ts'
 import { useSignal } from '@preact/signals'
 import { useState } from 'preact/hooks'
 import { hexOf, listed, newIcon, newID, palette, suggestedIcons, type Category } from '../core/model.ts'
@@ -48,6 +49,6 @@ export function CategoryEditor({ category: first, onSave, close }: { category: C
     <InputField sign="search" prompt="Search icons: petrol, bank, grocery" value={words} onType={setWords} search focused={searching} />
     {found ? found.length ? icons(found.length === 1 ? '1 icon' : `${found.length} icons`, found) : <div style={{ padding: '40px 0' }}><EmptyNote title="No icon found" text="Try a simpler word, like food, bill or travel." /></div>
       : <>{fitting.length > 0 && icons(`Suggested for ${name}`, fitting)}{iconGroups.map(g => icons(g.name, g.icons))}
-        {old && <RemoveButton title={store.isShared(old) ? 'Remove for all' : 'Remove category'} onClick={() => confirm(`Remove ${old.name}?`, store.isShared(old) ? 'It is removed for all people who have it. Old expenses stay.' : 'Old expenses stay.', 'Remove', () => { if (store.removeItem('categories', old)) close() })} />}</>}
+        {old && <RemoveButton title={store.isShared(old) ? 'Remove for all' : 'Remove category'} onClick={() => confirm(`Remove ${old.name}?`, store.isShared(old) ? 'It is removed for all people who have it. Old expenses stay.' : 'Old expenses stay.', 'Remove', () => sweep(old.id, () => { if (store.removeItem('categories', old)) close() }))} />}</>}
   </EditorPage>
 }

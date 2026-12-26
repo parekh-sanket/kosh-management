@@ -2,6 +2,33 @@
 
 What was checked for a new feature, and every problem that was found. Newest first.
 
+## Keyboard, holding, deleting, rolling digits and vibration (26 December 2026)
+
+### Is older data safe?
+
+Nothing that stores, counts or copies expenses was changed. Only what you see and touch is different, plus one new setting (Vibration).
+
+### Problems found
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | The note was hidden behind the keyboard of an iPhone | Fixed. The page now follows exactly the part of the screen that can be seen, and keeps checking while you type |
+| 2 | A held card jumped onto the first card, and stayed there when the phone did not tell that the finger was gone | Fixed. It stays under the finger, and is always put back |
+| 3 | A hold stopped by the phone (a call, a system gesture) still opened the Home choices, or the add page when the finger was lifted | Fixed. Nothing opens |
+| 4 | Going from the note back to the amount squeezed the keypad for a moment | Fixed |
+| 5 | The cards on Home moved behind an open page when the keyboard came | Fixed |
+| 6 | A page could stay pushed up after typing | Fixed |
+| 7 | On a small phone the bottom bar covered the search field of History while typing | Fixed. The bar steps aside, and the results show |
+| 8 | A removed category, person, budget or expense was gone without any movement | Fixed. It is swiped away and the others close the gap |
+| 9 | Lists and questions vanished at once | Fixed. They fade out |
+| 10 | Removing something while another row was held could stop the list from working | Fixed |
+| 11 | Digits that were there already rolled again with every key | Found in the first round, fixed |
+
+### Known limits
+
+- Tested in Chrome at iPhone size with an imitated iPhone keyboard, not on a real iPhone.
+- An iPhone does not let websites vibrate. The keys use the tick of a real switch instead, which comes when the finger is lifted. Developers report that iOS 26.5 blocks some ways of doing this, so it may not work on every version.
+
 ## Budgets with a start, an end or their own dates (25 December 2026)
 
 ### Is older data safe?

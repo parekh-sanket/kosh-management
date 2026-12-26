@@ -6,6 +6,7 @@ import { calm, confirm, entry, panel, question, settings, store, touch, type Ent
 import { DateDropdown, Dropdown, Options, PersonPicker } from '../ui/dropdown.tsx'
 import { farewell, Keypad } from '../ui/keypad.tsx'
 import { moves, still } from '../ui/motion.ts'
+import { sweep } from '../ui/sweep.ts'
 import { Amount, Button, categoryOptions, CategoryIcon, Chevron, Glow, IconButton, InputField, Segments } from '../ui/parts.tsx'
 import { money } from '../core/money.ts'
 
@@ -80,12 +81,12 @@ function EntryPage({ entry: e }: { entry: Entry }) {
           <IconButton name="Close" sign="close" onClick={close} />
           <span ref={chooser} class="row grow" style={{ minWidth: 0 }}><Dropdown options={choices} value={categoryID} onPick={setCategory} tiles class="glass pill" style={{ height: 44, gap: 8, padding: '0 14px 0 6px', maxWidth: '100%' }}
             label={(name, open) => <><CategoryIcon category={category} size={34} /><span class={`b two ${old || name.length > 12 ? 'small' : ''}`} style={{ minWidth: 0 }}>{name}</span><Chevron open={open} /></>} /></span>
-          {old && <IconButton name="Delete" sign="trash" red onClick={() => confirm(`Delete ${money(old.paise)}${old.note ? ` for ${shortened(old.note, 40)}` : ''}?`, undefined, 'Delete', () => { store.delete(old); close() })} />}
+          {old && <IconButton name="Delete" sign="trash" red onClick={() => confirm(`Delete ${money(old.paise)}${old.note ? ` for ${shortened(old.note, 40)}` : ''}?`, undefined, 'Delete', () => sweep(old.id, () => { store.delete(old); close() }))} />}
           <PersonPicker value={person} onPick={pick} compact={compact} {...(old ? { keeping: old.person } : {})} />
         </div>
         {/* Tapping the amount goes back to it from the note. */}
         <button type="button" class="circle grow" style={{ width: '100%', minHeight: 0 }} onClick={() => field.current?.blur()}>
-          <span style={{ position: 'relative', opacity: paise ? 1 : .35 }}><Amount text={typedShown(text)} size={66} max={340} />
+          <span style={{ position: 'relative', opacity: paise ? 1 : .35 }}><Amount text={typedShown(text)} size={66} max={340} typed />
             {/* Hangs below, so the amount stays where it is while you add up. */}
             {sum && <span class="heading m" style={{ position: 'absolute', left: '50%', top: 'calc(100% + 4px)', width: 330, translate: '-50% 0', overflow: 'hidden', whiteSpace: 'nowrap', display: 'flex', justifyContent: sum.length > 34 ? 'flex-end' : 'center' }}><span style={{ flex: 'none' }}>{sum}</span></span>}
           </span>

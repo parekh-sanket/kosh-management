@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
 import { press, typedPaise } from '../core/money.ts'
-import { layers, panel, question } from './app.ts'
+import { iPhone, layers, panel, question, settings } from './app.ts'
 import { Liquid } from './liquid.tsx'
 import { still, swallowTap } from './motion.ts'
 import { AppIcon, cx, Sign, Tick } from './parts.tsx'
@@ -13,8 +13,14 @@ export const farewell = () => still() ? 0 : 120
 
 /** A key answers as soon as a finger touches it, so quick typing with two thumbs never loses a digit. */
 const Key = ({ name, onPress, children, style }: { name: string; onPress: () => void; children: ComponentChildren; style?: object }) =>
-  <button type="button" aria-label={name} class="press glass card circle title" style={{ height, borderRadius: 26, ...style }}
-    onPointerDown={e => { if (e.button === 0) onPress() }} onClick={e => { if (e.detail === 0) onPress() }}>{children}</button>
+  <span class="press" style={{ position: 'relative', height, ...style }} onPointerDown={e => { if (e.button === 0) { tick(); onPress() } }}>
+    <button type="button" aria-label={name} class="glass card circle title" style={{ width: '100%', height: '100%', borderRadius: 26 }} onClick={e => { if (e.detail === 0) onPress() }}>{children}</button>
+    <Tap />
+  </span>
+/** Every phone but the iPhone vibrates when asked. */
+const tick = () => { if (settings.vibration.value && !iPhone) navigator.vibrate?.(8) }
+/** An iPhone never vibrates for a website, except when a finger taps a real switch. So an unseen one lies over the key: the key types when it is touched, the switch ticks when it is let go. */
+const Tap = () => iPhone && settings.vibration.value ? <label class="tap" aria-hidden="true"><input type="checkbox" tabIndex={-1} ref={el => el?.setAttribute('switch', '')} /></label> : null
 
 /** Digits on the left. Delete, plus and Done are on the right, under the thumb. */
 export function Keypad({ value, onType, title, hex = 0xA6EBC3, done = false, active = true, onReturn, onEscape }: {
@@ -56,7 +62,7 @@ function DoneKey({ title, hex, ready, done, onClick }: { title: string; hex: num
   return <button type="button" disabled={!ready} class={cx('press card col glass small b', ready && 'on')} aria-label={done ? 'Saved' : title}
     style={{ gridRow: 'span 2', alignItems: 'center', justifyContent: 'center', gap: 7, overflow: 'hidden', isolation: 'isolate', color: done ? '#101012' : ready ? 'var(--background)' : 'var(--muted)', padding: 1.3, ...(ready ? { background: 'linear-gradient(var(--ink), var(--ink)) content-box, var(--glass)' } : {}), '--line': 'currentColor', boxShadow: done ? `0 0 24px color-mix(in srgb, ${tint} 55%, transparent)` : 'none' } as never}
     // When the finger lifts, also while another finger is still on a digit.
-    onPointerDown={e => { from.current = { x: e.clientX, y: e.clientY } }} onPointerUp={e => { const at = from.current; from.current = undefined; if (at && Math.hypot(e.clientX - at.x, e.clientY - at.y) < 50) { swallowTap(); onClick() } }}
+    onPointerDown={e => { from.current = { x: e.clientX, y: e.clientY } }} onPointerUp={e => { const at = from.current; from.current = undefined; if (at && Math.hypot(e.clientX - at.x, e.clientY - at.y) < 50) { tick(); swallowTap(); onClick() } }}
     onClick={e => { if (e.detail === 0) onClick() }}>
     <Liquid h={h} level={done ? 1.06 : ready ? .13 : 0} phase={done ? 1 : 0} top={`color-mix(in srgb, ${tint} 75%, white)`} bottom={tint} spring={!done} ms={done ? 120 : 500} />
     <span class="circle" style={{ position: 'relative', height: 36 }}>

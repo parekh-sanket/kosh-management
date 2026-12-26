@@ -11,11 +11,12 @@ import { DateDropdown, Dropdown, menu, PersonPicker, pillStyle, PillWords } from
 import { useHold } from '../ui/motion.ts'
 import { closeSwiped, Swipe } from '../ui/move.tsx'
 import { Amount, AppIcon, Button, categoryOptions, CategoryIcon, Chevron, ChipRow, cx, EmptyNote, fit, IconButton, InputField, Pill, Sign, StepButton, useTwice, type Option } from '../ui/parts.tsx'
+import { sweep } from '../ui/sweep.ts'
 import { surface } from '../ui/theme.ts'
 import { ScrollPage } from '../ui/topbar.tsx'
 
 const set = (more: Partial<Filter>) => { const next = { ...filter.value, ...more } as Record<string, unknown>; for (const key in next) if (next[key] === undefined) delete next[key]; filter.value = next as unknown as Filter }
-const remove = (e: Expense) => confirm(`Delete ${money(e.paise)}${e.note ? ` for ${e.note.length > 40 ? e.note.slice(0, 39) + '…' : e.note}` : ''}?`, undefined, 'Delete', () => { store.delete(e) })
+const remove = (e: Expense) => confirm(`Delete ${money(e.paise)}${e.note ? ` for ${e.note.length > 40 ? e.note.slice(0, 39) + '…' : e.note}` : ''}?`, undefined, 'Delete', () => sweep(e.id, () => { store.delete(e) }))
 
 /** Everything you spent. The whole page scrolls; only the top bar stays, and it shows the total once the big one has scrolled away. */
 export function History() {
@@ -68,7 +69,7 @@ export function History() {
           : isNarrowed(f) && <Pill height={48} class="b" style={{ padding: '0 20px' }} onClick={() => { everything(); set({ when: f.when, from: f.from, to: f.to }) }}>Show everything</Pill>}
       </div>}
       {/* One day has its date and total in the header already. */}
-      {list.days.map(d => <Day key={d.at} title={f.when === 'day' ? '' : dayTitle(d.at)} rows={d.rows} lists={store.data} category={!f.categoryID} person={!f.person} payment={!f.payment} />)}
+      {list.days.map(d => <Day key={d.at} at={d.at} title={f.when === 'day' ? '' : dayTitle(d.at)} rows={d.rows} lists={store.data} category={!f.categoryID} person={!f.person} payment={!f.payment} />)}
       {list.more && <div ref={list.end} style={{ height: 1 }} />}
     </div>
   </ScrollPage>
@@ -146,12 +147,12 @@ function useDays(query: Query, scroller: { current: HTMLDivElement | null }) {
   return { ...found, end }
 }
 
-interface DayProps { title: string; rows: Row[]; lists: Lists; category: boolean; person: boolean; payment: boolean }
+interface DayProps { at: number; title: string; rows: Row[]; lists: Lists; category: boolean; person: boolean; payment: boolean }
 /** The expenses of a day form one card. The phone skips the ones out of sight, so years of them stay as quick as a week. */
-const Day = memo(({ title, rows, category, person, payment }: DayProps) =>
-  <div class="day" style={{ containIntrinsicSize: `auto ${(title ? 44 : 4) + rows.length * 64}px` }}>
+const Day = memo(({ at, title, rows, category, person, payment }: DayProps) =>
+  <div class="day" data-key={`day-${at}`} style={{ containIntrinsicSize: `auto ${(title ? 44 : 4) + rows.length * 64}px` }}>
     {title ? <div class="row b" style={{ padding: '18px 14px 8px', height: 44 }}><span class="grow">{title}</span><span class="m">{money(rows.reduce((s, r) => s + r.paise, 0))}</span></div> : <div style={{ height: 4 }} />}
-    <div class="inner card rim" style={{ overflow: 'hidden' }}>{rows.map((r, i) => <Line key={r.id} e={r} last={i === rows.length - 1} category={category} person={person} payment={payment} />)}</div>
+    <div class="inner card rim" data-grow style={{ overflow: 'hidden' }}>{rows.map((r, i) => <Line key={r.id} e={r} last={i === rows.length - 1} category={category} person={person} payment={payment} />)}</div>
   </div>, (a, b) => a.title === b.title && a.lists === b.lists && a.category === b.category && a.person === b.person && a.payment === b.payment && a.rows.length === b.rows.length && a.rows.every((r, i) => r === b.rows[i]))
 
 function Line({ e, last, category: showCategory, person, payment }: { e: Row; last: boolean; category: boolean; person: boolean; payment: boolean }) {
@@ -159,7 +160,7 @@ function Line({ e, last, category: showCategory, person, payment }: { e: Row; la
   // Only what the page does not already say.
   const details = [e.note && showCategory ? name : '', person ? store.name('people', e.person) : '', payment ? store.name('payments', e.payment) : ''].filter(Boolean).join(', ')
   const actions = () => [{ name: 'Edit', sign: 'compose', run: () => edit(e) }, { name: 'Delete', sign: 'trash', red: true, run: () => remove(e) }], hold = useHold(500, el => menu(el, actions()))
-  return <Swipe actions={actions}><Button class="row" style={{ width: '100%', gap: 12, padding: '0 16px 0 12px', height: 64 }} {...hold} onClick={(ev: MouseEvent) => edit(e, originOf(ev.currentTarget as Element, surface(hexOf(category)), 20))}>
+  return <Swipe id={e.id} actions={actions}><Button class="row" style={{ width: '100%', gap: 12, padding: '0 16px 0 12px', height: 64 }} {...hold} onClick={(ev: MouseEvent) => edit(e, originOf(ev.currentTarget as Element, surface(hexOf(category)), 20))}>
     <CategoryIcon category={category} size={42} />
     <span class="col grow" style={{ gap: 3 }}><span class="b one">{e.note || name}</span>{details && <span class="small m one">{details}</span>}</span>
     <span class="b" style={{ whiteSpace: 'nowrap' }}>{money(e.paise)}</span>

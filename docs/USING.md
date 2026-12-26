@@ -93,6 +93,7 @@ Tap the sign at the top left for **Settings**.
 |---|---|
 | Appearance | Light, Dark, or Auto |
 | Animations | How fast things move |
+| Vibration | A light tick for every number you type, on phones that allow it |
 | Home screen | The top, cards in a row, suggestions |
 | Overview screen | Hide and reorder sections |
 | Note suggestions | How many notes are shown while adding |

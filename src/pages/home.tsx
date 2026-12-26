@@ -122,7 +122,7 @@ function Suggested({ person, categories, open, onHold }: { person: string; categ
 function SuggestedCard({ category: c, person, perRow, open, onHold }: { category: Category; person: string; perRow: number; open: (c: Category, origin: Origin) => void; onHold: (c: Category) => void }) {
   // One or two wide cards have room for the name beside the icon; otherwise it goes below.
   const beside = perRow < 3, budget = cardBudget(store, c.id, person), size = beside ? 15 : perRow === 3 ? 13.5 : 11.5, held = useHold(400, () => onHold(c))
-  return <Button class="inner tile" style={{ flex: '1 1 0', minWidth: 0, minHeight: 48, overflow: 'hidden' }} {...held} onClick={(e: MouseEvent) => open(c, originOf(e.currentTarget as Element, surface(hexOf(c)), 20))}>
+  return <Button data-key={c.id} class="inner tile" style={{ flex: '1 1 0', minWidth: 0, minHeight: 48, overflow: 'hidden' }} {...held} onClick={(e: MouseEvent) => open(c, originOf(e.currentTarget as Element, surface(hexOf(c)), 20))}>
     {budget && <Pour h={77} level={budget.level} over={budget.over} color={colour(hexOf(c))} calm={2.5} />}
     <span class={beside ? 'row' : 'col'} style={{ position: 'relative', gap: beside ? 10 : 3, padding: '6px 8px', alignItems: 'center' }}>
       <CategoryIcon category={c} size={beside ? 36 : 32} />
@@ -154,14 +154,17 @@ export function tileGrid(count: number, columns: number, W: number, H: number) {
 function Tiles({ person, cards, open, onHold }: { person: string; cards: Category[]; open: (c: Category, origin: Origin) => void; onHold: (c: Category) => void }) {
   const area = useRef<HTMLDivElement>(null), [size, setSize] = useState({ width: 0, height: 0 }), columns = settings.perRow.value
   useLayoutEffect(() => {
-    const el = area.current!, measure = () => setSize(old => old.width === el.clientWidth && old.height === el.clientHeight ? old : { width: el.clientWidth, height: el.clientHeight })
+    const el = area.current!, measure = () => {
+      // The keyboard only makes the page smaller for a moment. The cards behind stay where they are.
+      if (!document.activeElement?.matches('input:not([type=checkbox])')) setSize(old => old.width === el.clientWidth && old.height === el.clientHeight ? old : { width: el.clientWidth, height: el.clientHeight })
+    }
     measure()
     const watch = new ResizeObserver(measure)
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
   const grid = tileGrid(cards.length + 1, columns, size.width, size.height), byId = new Map(cards.map(c => [c.id, c])), last = grid.frames.at(-1)!
-  const { order, lifted, box, bind } = useReorder({
+  const { order, box, bind, put } = useReorder({
     ids: cards.map(c => c.id), frames: grid.frames, onHold: id => onHold(byId.get(id)!),
     // Cards that are not on this grid keep their place in the full order.
     onDrop: ids => { const next = ids.values(); store.arrange(person, store.categoriesFor(person).map(c => byId.has(c.id) ? store.category(next.next().value)! : c)) },
@@ -169,10 +172,10 @@ function Tiles({ person, cards, open, onHold }: { person: string; cards: Categor
   return <div ref={area} class={grid.height > size.height + 1 ? 'scroll' : 'grow'} style={{ minHeight: 0 }}>
     <div ref={box} style={{ position: 'relative', height: size.height ? grid.height : 0 }}>
       {size.width > 0 && cards.map(c => {
-        const f = grid.frames[order.indexOf(c.id)] ?? last
-        return <div key={c.id} class={lifted === c.id ? 'place lifted' : 'place'} style={{ width: f.width, height: f.height, ...(lifted === c.id ? {} : { transform: `translate(${f.x}px, ${f.y}px)` }) }} {...bind(c.id)}><Tile category={c} person={person} width={f.width} height={f.height} open={open} /></div>
+        const f = grid.frames[order.indexOf(c.id)] ?? last, at = put(c.id, f)
+        return <div key={c.id} data-key={c.id} class={at.class} style={{ width: f.width, height: f.height, transform: at.transform }} {...bind(c.id)}><Tile category={c} person={person} width={f.width} height={f.height} open={open} /></div>
       })}
-      {size.width > 0 && <div class="place" style={{ width: last.width, height: last.height, transform: `translate(${last.x}px, ${last.y}px)` }}>
+      {size.width > 0 && <div data-key="add" class="place" style={{ width: last.width, height: last.height, transform: `translate(${last.x}px, ${last.y}px)` }}>
         <Button label="Add a category" class="pill small b m" style={{ width: '100%', height: '100%', gap: 9 }} onClick={() => present(close => <AddCategory person={person} close={close} />)}>
           <svg width="100%" height="100%" style={{ position: 'absolute', inset: 0 }} aria-hidden="true"><rect x="1" y="1" width={last.width - 2} height={last.height - 2} rx="25" fill="none" stroke={ink(.22)} stroke-width="1.5" stroke-dasharray="6 5" /></svg>
           <Sign name="plus" size={13} />Add

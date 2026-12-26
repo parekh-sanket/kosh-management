@@ -61,5 +61,6 @@ Did you find a security problem? Please do not put the details in a public issue
 | `npm run screens` | The real app with real touches |
 | `node tests/screens/account.ts` | Signing in and syncing, against a pretend server |
 | `node tests/screens/return.ts` | Everything on the phone is lost, and comes back |
+| `node tests/screens/touch.ts`, `touch2.ts` | The keyboard over the page, holding, deleting, and typing amounts |
 
 `tests/parity.sh` compares every number with the original iPhone app in Swift, which is not in this repository. Without it those two tests are skipped.

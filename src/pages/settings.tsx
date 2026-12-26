@@ -4,16 +4,17 @@ import { backupText, readBackup, spreadsheet } from '../core/backup.ts'
 import { newFilter } from '../core/filter.ts'
 import { choiceIcon, listed, newID, nouns, paymentIcons, peopleIcons, type Category, type Choice } from '../core/model.ts'
 import { account, getReady, signIn, signOut, status, syncNow, unsafe } from '../online/account.ts'
-import { confirm, demo, filter, noteCounts, present, settings, speeds, store, tell, touch, warnChoices } from '../ui/app.ts'
+import { confirm, demo, filter, iPhone, noteCounts, present, settings, speeds, store, tell, touch, warnChoices } from '../ui/app.ts'
 import { Pour } from '../ui/liquid.tsx'
 import { colour } from '../ui/theme.ts'
 import { ReorderList, Swipe } from '../ui/move.tsx'
 import { BottomBar, Button, CategoryIcon, Chevron, ChoiceIcon, cx, EditorPage, Glow, hexOfChoice, IconGrid, IconTile, MainButton, NameField, nextHex, Pill, RemoveButton, Scroll, SheetBar, Sign, Tick } from '../ui/parts.tsx'
+import { sweep } from '../ui/sweep.ts'
 import { layoutText, readLayout, sectionHint, sectionTitle, type Section } from '../ui/sections.ts'
 import { AddCategory, CategoryEditor } from './category.tsx'
 import { HomeLayoutOptions, HomeTopOptions } from './home.tsx'
 
-type Page = 'appearance' | 'speed' | 'notes' | 'warnings' | 'home' | 'overview' | 'categories' | 'people' | 'payments' | 'account' | 'backup'
+type Page = 'appearance' | 'speed' | 'vibration' | 'notes' | 'warnings' | 'home' | 'overview' | 'categories' | 'people' | 'payments' | 'account' | 'backup'
 interface PageProps { back: () => void; close: () => void }
 const warning = (percent: number) => percent ? `When ${percent}% is spent` : 'Only when it is over'
 const Info = ({ children, side = 6 }: { children: ComponentChildren; side?: number }) => <span class="small m" style={{ display: 'block', padding: `4px ${side}px 12px` }}>{children}</span>
@@ -51,6 +52,7 @@ function Menu({ open, close }: { open: (page: Page) => void; close: () => void }
     <Group title="Look" rows={[
       row('appearance', 'appearance', 0xC5B4FF, 'Appearance', settings.appearance.value),
       row('speed', 'speed', 0xFFDF8C, 'Animations', speedName(settings.speed.value)),
+      ...(iPhone || 'vibrate' in navigator && touch ? [row('vibration', 'vibration', 0xFFC2A0, 'Vibration', settings.vibration.value ? 'On' : 'Off')] : []),
       row('home', 'squares', 0xA9CFFF, 'Home screen', `${settings.homeTop.value} on top, ${settings.perRow.value} in a row, ${suggested ? `${suggested} suggested` : 'no suggestions'}`),
       row('overview', 'overview', 0xA6EBC3, 'Overview screen', `${parts.filter(p => !p.hidden).length} of ${parts.length} sections shown`),
       row('notes', 'note', 0x9EE4E2, 'Note suggestions', notes ? `${notes} while adding` : 'Off')]} />
@@ -68,6 +70,7 @@ function Content({ page, back, close }: { page: Page } & PageProps) {
   switch (page) {
     case 'appearance': return <Choose title="Appearance" info="Auto follows your iPhone." options={['Light', 'Dark', 'Auto'] as const} value={settings.appearance.value} onPick={v => { settings.appearance.value = v }} {...both} />
     case 'speed': return <Choose title="Animations" info="Normal is the same as the iPhone app. Saving an expense is quick at every speed." options={speeds} name={speedName} value={settings.speed.value} onPick={v => { settings.speed.value = v; setTries(tries + 1) }} {...both}><SpeedSample key={tries} /></Choose>
+    case 'vibration': return <Choose title="Vibration" info={iPhone ? 'A light tick for every number you type. Your iPhone decides: System Haptics must be on in its Sounds & Haptics settings, and some iOS versions do not allow it.' : 'A light tick for every number you type.'} options={['On', 'Off'] as const} value={settings.vibration.value ? 'On' : 'Off'} onPick={v => { settings.vibration.value = v === 'On' }} {...both} />
     case 'notes': return <Choose title="Note suggestions" info="Notes you used before, shown above the note while adding an expense." options={noteCounts} name={v => v ? `${v} notes` : 'Off'} value={settings.notes.value} onPick={v => { settings.notes.value = v }} {...both} />
     case 'warnings': return <Choose title="Warn me" info="You see it when you save an expense, and on the Budgets page." options={warnChoices} name={warning} value={settings.warnAt.value} onPick={v => { settings.warnAt.value = v }} {...both} />
     case 'home': return <Scroll top={<SheetBar title="Home screen" {...both} />}><div class="col" style={{ padding: '8px 16px calc(16px + var(--bottom))' }}>
@@ -111,11 +114,11 @@ function Sections({ back, close }: PageProps) {
 function Choices({ list, title, info, back, close }: { list: 'people' | 'payments'; title: string; info: string } & PageProps) {
   const all = store.active(list), byId = new Map(all.map(c => [c.id, c])), open = (choice: Choice) => present(done => <ChoiceEditor first={choice} list={list} close={done} />)
   return <Scroll top={<SheetBar title={title} back={back} close={close} />} bottom={<BottomBar><MainButton title={`Add ${nouns[list]}`} onClick={() => open({ id: newID(), name: '', archived: false })} /></BottomBar>}><div style={{ padding: '0 16px' }}><Info>{info}</Info>
-    <ReorderList key={all.map(c => c.id).sort().join()} ids={all.map(c => c.id)} height={65} onDrop={ids => { store.reorder(list, ids.map(id => byId.get(id)!)) }} draw={id => { const c = byId.get(id)!; return <Swipe actions={() => [{ name: 'Remove', sign: 'trash', red: true, run: () => askRemove(list, c) }]}>
+    <ReorderList ids={all.map(c => c.id)} height={65} onDrop={ids => { store.reorder(list, ids.map(id => byId.get(id)!)) }} draw={id => { const c = byId.get(id)!; return <Swipe actions={() => [{ name: 'Remove', sign: 'trash', red: true, run: () => askRemove(list, c) }]}>
       <Button class="inner tile row" style={{ width: '100%', height: 60, gap: 12, padding: '0 18px 0 10px' }} onClick={() => open(c)}><ChoiceIcon choice={c} /><span class="b one grow">{c.name}</span><Handle /></Button></Swipe> }} />
   </div></Scroll>
 }
-const askRemove = (list: 'people' | 'payments', c: Choice, then?: () => void) => confirm(`Remove ${c.name}?`, 'Old expenses stay. Add the same name again to bring it back.', 'Remove', () => { if (store.removeItem(list, c)) then?.() })
+const askRemove = (list: 'people' | 'payments', c: Choice, then?: () => void) => confirm(`Remove ${c.name}?`, 'Old expenses stay. Add the same name again to bring it back.', 'Remove', () => sweep(c.id, () => { if (store.removeItem(list, c)) then?.() }))
 
 function ChoiceEditor({ first, list, close }: { first: Choice; list: 'people' | 'payments'; close: () => void }) {
   const [c, set] = useState(first), old = store.item(list, first.id), closed = useRef(false), payment = list === 'payments', name = c.name.trim(), icon = choiceIcon(c, payment), [hex] = useState(() => old ? hexOfChoice(first.id) : nextHex(list))
@@ -133,14 +136,14 @@ function ChoiceEditor({ first, list, close }: { first: Choice; list: 'people' | 
 function Categories({ back, close }: PageProps) {
   const [opened, setOpened] = useState<string>(), open = store.usable('people', opened), who = store.name('people', open)
   const sharing = (c: Category) => { const others = store.owners(c).filter(p => p.id !== open).map(p => p.name); return !c.people.length ? 'Shared with all' : others.length ? `Shared with ${listed(others)}` : `Only ${who}` }
-  const remove = (c: Category) => confirm(`Remove ${c.name} for ${who}?`, store.isShared(c) ? 'Others keep it. Old expenses stay.' : 'Nobody else uses it. Old expenses stay.', 'Remove', () => { store.take(c, open) })
+  const remove = (c: Category) => confirm(`Remove ${c.name} for ${who}?`, store.isShared(c) ? 'Others keep it. Old expenses stay.' : 'Nobody else uses it. Old expenses stay.', 'Remove', () => sweep(c.id, () => { store.take(c, open) }))
   return <Scroll top={<SheetBar title="Categories" back={back} close={close} />} bottom={<BottomBar><MainButton title={`Add for ${who}`} onClick={() => present(done => <AddCategory person={open} close={done} />)} /></BottomBar>}><div style={{ padding: '0 16px' }}>
     <Info>Each person has their own categories and order. Hold and drag to reorder, tap to edit, swipe to remove.</Info>
     {store.active('people').map(p => {
       const all = store.categoriesFor(p.id), byId = new Map(all.map(c => [c.id, c])), on = p.id === open
-      return <div key={p.id} style={{ paddingBottom: on ? 10 : 0 }}>
+      return <div key={p.id} data-key={`of-${p.id}`} style={{ paddingBottom: on ? 10 : 0 }}>
         <Button aria-expanded={on} disabled={on} class="glass card row" style={{ width: '100%', gap: 12, minHeight: 66, padding: '0 18px 0 12px', marginBottom: 7 }} onClick={() => setOpened(p.id)}><ChoiceIcon choice={p} /><span class="col grow" style={{ gap: 1 }}><span class="heading b one">{p.name}</span><span class="small m">{all.length === 1 ? '1 category' : `${all.length} categories`}</span></span><Chevron open={on} /></Button>
-        {on && <div class="fade" style={{ paddingLeft: 14 }}><ReorderList key={all.map(c => c.id).sort().join()} ids={all.map(c => c.id)} height={63} onDrop={ids => { store.arrange(p.id, ids.map(id => byId.get(id)!)) }} draw={id => { const c = byId.get(id)!; return <Swipe actions={() => [{ name: 'Remove', sign: 'trash', red: true, run: () => remove(c) }]}>
+        {on && <div class="fade" style={{ paddingLeft: 14 }}><ReorderList ids={all.map(c => c.id)} height={63} onDrop={ids => { store.arrange(p.id, ids.map(id => byId.get(id)!)) }} draw={id => { const c = byId.get(id)!; return <Swipe actions={() => [{ name: 'Remove', sign: 'trash', red: true, run: () => remove(c) }]}>
           <Button class="inner tile row" style={{ width: '100%', height: 58, gap: 12, padding: '0 18px 0 11px' }} onClick={() => present(done => <CategoryEditor category={c} close={done} />)}><CategoryIcon category={c} size={38} /><span class="col grow" style={{ gap: 1 }}><span class="b one">{c.name}</span><span class="small m one">{sharing(c)}</span></span><Handle /></Button></Swipe> }} /></div>}
       </div>
     })}

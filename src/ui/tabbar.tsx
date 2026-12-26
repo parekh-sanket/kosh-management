@@ -19,7 +19,7 @@ export function TabBar() {
     clears.value++; filter.value = newFilter()
     if (again) firstPerson()
   }
-  return <div class="row" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, gap: 8, padding: '8px 16px calc(8px + var(--bottom))' }}>
+  return <div class="row tabbar" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, gap: 8, padding: '8px 16px calc(8px + var(--bottom))' }}>
     <div class="frost pill grow" style={{ height: 60, padding: 5 }}><div ref={row} class="row" style={{ position: 'relative', width: '100%' }}>
       <span class="slider on" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 99 }} />
       {tabs.map(([tab, icon]) => { const on = tab === screen.value, warn = tab === 'Budgets' && alerts > 0; return <button key={tab} type="button" aria-pressed={on} aria-label={warn ? `${tab}, ${alerts} budget ${alerts === 1 ? 'warning' : 'warnings'}` : tab} class="pill small b" onClick={() => tap(tab)}

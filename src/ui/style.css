@@ -128,6 +128,17 @@ svg { display: block; flex: none; }
 @keyframes toleft { to { transform: translateX(-100%); opacity: 0; } }
 @keyframes bubble { from { transform: scale(.8); opacity: 0; } }
 .roll { display: inline-block; animation: roll calc(.36s * var(--span)) var(--snappy); }
+/* The unseen switch that makes an iPhone tick */
+.tap, .tap > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; touch-action: manipulation; }
+.tap > input { -webkit-appearance: auto; appearance: auto; }
+/* Above the keyboard there is only room for what you type in. */
+.keys .tabbar, .keys .under-tabs, .keys :has(> .under-tabs) > .blur { visibility: hidden; }
+/* Digits while you type: three others pass by, then the right one stops. */
+@keyframes turn { from { transform: translateY(300%); } }
+.wheel { display: inline-block; overflow: hidden; overflow: clip; overflow-clip-margin: 0; margin: 0 -.06em; padding: 0 .06em; vertical-align: bottom; -webkit-mask-image: linear-gradient(transparent, #000 16% 84%, transparent); mask-image: linear-gradient(transparent, #000 16% 84%, transparent); }
+.turn { display: inline-block; position: relative; animation: turn calc(.3s * var(--span)) var(--snappy), in calc(.12s * var(--pace)); }
+.turn::before { content: attr(data-passing); position: absolute; left: 0; right: 0; bottom: 100%; white-space: pre; text-align: center; }
+.gone { position: absolute; top: 0; pointer-events: none; } .gone::before { content: attr(data-digit); }
 .draw { animation: draw calc(.7s * var(--span)) var(--smooth); }
 .fade { animation: in calc(.25s * var(--pace)); }
 .bubble { animation: bubble var(--quick); }
@@ -138,7 +149,7 @@ svg { display: block; flex: none; }
 .sheet.small-sheet { top: auto; max-height: calc(100% - var(--top) - 8px); padding-bottom: var(--bottom); }
 .closing > .shade { animation: out calc(.3s * var(--pace)) forwards; } .closing > .sheet { animation: fall calc(.34s * var(--span)) var(--smooth) forwards; } .closing { pointer-events: none; }
 .menu { position: absolute; background: var(--panel); -webkit-backdrop-filter: blur(28px) saturate(1.5); backdrop-filter: blur(28px) saturate(1.5); box-shadow: 0 12px 56px rgb(0 0 0 / .35) !important; animation: grow calc(.26s * var(--span)) var(--snappy); display: flex; overflow: hidden; }
-.menu.closing { animation: out calc(.12s * var(--pace)) forwards; }
+.menu.closing, .ask.closing { animation: out calc(.14s * var(--pace)) forwards; }
 .menu > .scroll { padding: 8px; }
 .menu > .scroll.more { -webkit-mask-image: linear-gradient(transparent, #000 14px calc(100% - 26px), transparent); mask-image: linear-gradient(transparent, #000 14px calc(100% - 26px), transparent); }
 .ask { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 300px; padding: 22px 16px 16px; border-radius: 30px; background: light-dark(rgb(250 250 252 / .92), rgb(36 36 39 / .9)); -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); animation: pop calc(.26s * var(--span)) var(--smooth); }
