@@ -1,3 +1,4 @@
+import { arrive, useEnter } from '../ui/flow.ts'
 import { sweep } from '../ui/sweep.ts'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -38,9 +39,10 @@ function groupsOf(who: string | undefined): Group[] {
 /** Every budget as a glass, so one look tells what you have for what. "All" shows the ones for all people first, then each person's own. They are never added up. */
 export function Budgets() {
   const who = shownPerson(), groups = groupsOf(who), shared = sharedWarnings(store, who, settings.warnAt.value), ideas = budgetIdeas(store, who), page = useRef<HTMLDivElement>(null), now = Date.now(), pour = String(who), left = groups[0]?.main && budgetPace(store, groups[0].main).left
+  const shown = useEnter(who)
   useEffect(() => { page.current!.scrollTop = 0 }, [who])
   return <ScrollPage scroller={page} compact={{ title: left === undefined ? 'Budgets' : left < 0 ? 'Over budget' : 'Left', amount: left === undefined ? '' : money(Math.abs(left)) }} right={<PersonPicker value={who} onPick={show} all />}>
-    <div class="col" style={{ gap: 10, padding: '4px 16px 12px' }}>
+    <div ref={shown} class="col" style={{ gap: 10, padding: '4px 16px 12px' }}>
       {groups.map((g, i) => <div key={g.person ?? ''} class="col" style={{ gap: 10 }}>
         {!who && groups.length > 1 && <div class="row heading b" style={{ gap: 9, paddingTop: i ? 12 : 0 }}><ChoiceIcon choice={store.item('people', g.person)} size={26} />{g.person ? store.name('people', g.person) : 'All'}</div>}
         {g.main ? <Glass budget={g.main} wide pour={pour} now={now} /> : !i && <Start who={who} />}
@@ -69,7 +71,7 @@ function Other({ who, now }: { who: string | undefined; now: number }) {
 function Glass({ budget: b, wide, pour, now }: { budget: Budget; wide?: boolean; pour: string; now: number }) {
   const see = () => showExpenses(newFilter({ ...(b.person ? { person: b.person } : {}), ...(b.categoryID ? { categoryID: b.categoryID } : {}), ...(b.period !== 1 ? { when: 'custom', from: budgetRange(b, now).from } : {}) }))
   const hold = useHold(500, el => menu(el, [{ name: 'Change', sign: 'sliders', run: () => editBudget(b) }, { name: 'See expenses', sign: 'lines', run: see }]))
-  return <Button data-key={b.id} class="glass card" style={{ overflow: 'hidden', width: '100%', minWidth: 0 }} {...hold} onClick={() => editBudget(b)}><BudgetGlass budget={b} {...(wide ? { wide } : {})} pour={pour} now={now} /></Button>
+  return <Button data-key={b.id} data-land={wide} class="glass card" style={{ overflow: 'hidden', width: '100%', minWidth: 0 }} {...hold} onClick={() => editBudget(b)}><BudgetGlass budget={b} {...(wide ? { wide } : {})} pour={pour} now={now} /></Button>
 }
 /** An empty glass, waiting for a limit on all spending. */
 const Start = ({ who }: { who: string | undefined }) => <Button class="glass card col center" style={{ minHeight: 168, gap: 10, alignItems: 'center', justifyContent: 'center' }} onClick={() => editBudget(who ? { person: who } : {})}>
@@ -113,7 +115,7 @@ function BudgetEditor({ budget: first, month, close }: { budget: Budget; month: 
     if (done.current || paise <= 0 || !store.planBudget(b, paise, from, until)) return
     if (ends) store.stopBudget(old!, until!)
     done.current = true; setSaved(true)
-    setTimeout(() => { show(b.person); calm(); close() }, farewell())
+    setTimeout(() => { show(b.person); calm(); close(); arrive(old?.id ?? b.id, !old) }, farewell())
   }
   const remove = () => {
     const all = () => sweep(old!.id, () => { store.deleteBudget(old!); close() }), here = block(now), counted = old!.period ? amountIn(old!, here - 1) > 0 || !!old!.amounts?.some(s => s.from < here && s.paise > 0) : budgetRange(old!, now).from < current

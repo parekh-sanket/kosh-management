@@ -1,3 +1,4 @@
+import { useEnter, useLanded } from '../ui/flow.ts'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { addMonths, dayOf, dayRange, monthName, monthRange, shortMonthName } from '../core/dates.ts'
 import { newFilter } from '../core/filter.ts'
@@ -97,8 +98,8 @@ function LineTop({ money: m, name, person, now, color, pour, open }: TopProps) {
 }
 /** The top of Home, in the look chosen in Settings. Liquid pours in when it opens or the person changes, and a wave runs through it when you save. */
 export function HomeTop({ person, open }: { person: string; open: (part: Part) => void }) {
-  const now = Date.now(), m = homeMoney(person, now), first = useRef(store.revision.value), style = settings.homeTop.value, Look = { Ball, Glasses, Line: LineTop }[style]
-  return <Look money={m} name={monthName(now)} person={person} now={now} color={m.over ? 'var(--over)' : colour(hexOfChoice(person))} stir={store.revision.value - first.current} pour={person} open={open} />
+  const now = Date.now(), first = useRef(store.revision.value), { m, stir } = useLanded({ m: homeMoney(person, now), stir: store.revision.value - first.current }, person), style = settings.homeTop.value, Look = { Ball, Glasses, Line: LineTop }[style]
+  return <Look money={m} name={monthName(now)} person={person} now={now} color={m.over ? 'var(--over)' : colour(hexOfChoice(person))} stir={stir} pour={person} open={open} />
 }
 
 /** Only on a phone with nothing on it yet: a new one, or after the app was deleted. */
@@ -121,7 +122,7 @@ function Suggested({ person, categories, open, onHold }: { person: string; categ
 }
 function SuggestedCard({ category: c, person, perRow, open, onHold }: { category: Category; person: string; perRow: number; open: (c: Category, origin: Origin) => void; onHold: (c: Category) => void }) {
   // One or two wide cards have room for the name beside the icon; otherwise it goes below.
-  const beside = perRow < 3, budget = cardBudget(store, c.id, person), size = beside ? 15 : perRow === 3 ? 13.5 : 11.5, held = useHold(400, () => onHold(c))
+  const beside = perRow < 3, budget = useLanded(cardBudget(store, c.id, person), person + c.id), size = beside ? 15 : perRow === 3 ? 13.5 : 11.5, held = useHold(400, () => onHold(c))
   return <Button data-key={c.id} class="inner tile" style={{ flex: '1 1 0', minWidth: 0, minHeight: 48, overflow: 'hidden' }} {...held} onClick={(e: MouseEvent) => open(c, originOf(e.currentTarget as Element, surface(hexOf(c)), 20))}>
     {budget && <Pour h={77} level={budget.level} over={budget.over} color={colour(hexOf(c))} calm={2.5} />}
     <span class={beside ? 'row' : 'col'} style={{ position: 'relative', gap: beside ? 10 : 3, padding: '6px 8px', alignItems: 'center' }}>
@@ -186,7 +187,7 @@ function Tiles({ person, cards, open, onHold }: { person: string; cards: Categor
 }
 function Tile({ category: c, person, width, height, open }: { category: Category; person: string; width: number; height: number; open: (c: Category, origin: Origin) => void }) {
   // Low, wide cards show the name beside the icon; small ones get a smaller icon.
-  const beside = height < 88 && width > 150, small = height < 88 && !beside, narrow = width < 100, budget = cardBudget(store, c.id, person), radius = small ? 20 : 26, tint = surface(hexOf(c))
+  const beside = height < 88 && width > 150, small = height < 88 && !beside, narrow = width < 100, budget = useLanded(cardBudget(store, c.id, person), person + c.id), radius = small ? 20 : 26, tint = surface(hexOf(c))
   // A long name gets smaller first, and a second line only when that is not enough.
   const size = narrow ? 11.5 : small ? 13.5 : 15, room = width - (small || narrow ? 18 : 24) - (beside ? 58 : 0), long = !small && !beside && !budget && c.name.length * size * .35 > room
   return <Button class="glass rim" style={{ width: '100%', height: '100%', borderRadius: radius, overflow: 'hidden', ...(budget ? {} : { border: '1.5px solid transparent', background: `linear-gradient(${see(tint, .72)}, ${tint}) padding-box, linear-gradient(var(--glass), var(--glass)) border-box` }) }} onClick={(e: MouseEvent) => open(c, originOf(e.currentTarget as Element, tint, radius))}>
@@ -206,16 +207,16 @@ function Tile({ category: c, person, width, height, open }: { category: Category
 /** The opening screen: tap a category, then type the amount. The picker at the top right switches the whole page to someone else. */
 export function Home() {
   const person = someone(), suggested = store.oftenUsed(settings.suggested.value, person), ids = new Set(suggested.map(c => c.id))
-  const open = (c: Category, origin: Origin) => add(c.id, person, { origin }), hold = (category?: Category) => present(close => <HomeLayoutSheet category={category} close={close} />, { small: true }), held = useHold(500, () => hold())
+  const open = (c: Category, origin: Origin) => add(c.id, person, { origin }), hold = (category?: Category) => present(close => <HomeLayoutSheet category={category} close={close} />, { small: true }), held = useHold(500, () => hold()), below = useEnter(person)
   return <div class="page">
     <TopBar><PersonPicker value={person} onPick={show} /></TopBar>
     <div class="col grow" style={{ gap: 10, padding: '0 16px calc(76px + 4px + var(--bottom))', minHeight: 0 }}>
-      <div style={{ flex: 'none' }} {...held}>
+      <div data-land style={{ flex: 'none' }} {...held}>
         <HomeTop person={person} open={part => { if (part === 'month') screen.value = 'Overview'; else if (part === 'left') screen.value = 'Budgets'; else showExpenses(newFilter({ when: 'day', person })) }} />
       </div>
       {!store.table.size && demo === null && account.value === undefined && <Welcome />}
-      {suggested.length > 0 && <Suggested person={person} categories={suggested} open={open} onHold={hold} />}
-      <Tiles key={person} person={person} cards={store.categoriesFor(person).filter(c => !ids.has(c.id))} open={open} onHold={hold} />
+      <div ref={below} class="col grow" style={{ gap: 10, minHeight: 0 }}>{suggested.length > 0 && <Suggested person={person} categories={suggested} open={open} onHold={hold} />}
+      <Tiles key={person} person={person} cards={store.categoriesFor(person).filter(c => !ids.has(c.id))} open={open} onHold={hold} /></div>
     </div>
   </div>
 }

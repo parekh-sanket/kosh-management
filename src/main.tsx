@@ -1,3 +1,4 @@
+import { useEnter } from './ui/flow.ts'
 import { render } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
 import { tidy } from './core/filter.ts'
@@ -16,11 +17,11 @@ import './ui/style.css'
 
 const pages = { Home, Overview, Budgets, History }
 function App() {
-  const Page = pages[screen.value], person = who(), last = useRef(person)
+  const Page = pages[screen.value], person = who(), last = useRef(person), tabs = Object.keys(pages), front = useEnter(screen.value, (a, b) => tabs.indexOf(b) - tabs.indexOf(a), 26)
   // History does this itself while it is open. A category opened for someone on purpose stays.
   useEffect(() => { if (last.current !== person && screen.value !== 'History') filter.value = tidy(filter.value, store, person); last.current = person }, [person])
   return <>
-    <div class="fill" style={{ isolation: 'isolate' }} inert={!!entry.value}><Glow /><Page /><TabBar /></div>
+    <div class="fill" style={{ isolation: 'isolate' }} inert={!!entry.value}><Glow /><div ref={front} class="fill"><Page /></div><TabBar /></div>
     <EntryHost /><Sheets /><OpenDropdown /><Ask /><IslandNotice />
   </>
 }

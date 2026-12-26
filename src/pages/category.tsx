@@ -1,3 +1,4 @@
+import { arrive } from '../ui/flow.ts'
 import { sweep } from '../ui/sweep.ts'
 import { useSignal } from '@preact/signals'
 import { useState } from 'preact/hooks'
@@ -33,7 +34,7 @@ export function CategoryEditor({ category: first, onSave, close }: { category: C
   const fitting = !name || name === old?.name ? [] : suggestedIcons(name), found = words.trim() ? search(words) : undefined
   // Keep the colour that is showing when only the icon changes.
   const icons = (title: string, all: string[]) => <IconGrid key={title} title={title} icons={all} selected={c.icon} hex={hex} onPick={pick} />, pick = (icon: string) => { change({ color: hex, icon }); (document.activeElement as HTMLElement | null)?.blur() }
-  const save = () => { const kept = store.saveItem('categories', c); if (kept) { onSave?.(kept); close() } }
+  const save = () => { const kept = store.saveItem('categories', c); if (kept) { onSave?.(kept); close(); arrive(kept.id, !old) } }
   return <EditorPage title={old ? 'Edit category' : 'New category'} hex={hex} ready={!!name} close={close} save={save}>
     {/* Steps aside while you search, so the icons stay above the keyboard. */}
     {!searching.value && <div class="row" style={{ gap: 14, alignItems: 'flex-start' }}>

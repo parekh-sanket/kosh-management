@@ -1,3 +1,4 @@
+import { stretch } from './flow.ts'
 import { moves, pause, still } from './motion.ts'
 import { useSignal, type Signal } from '@preact/signals'
 import { memo } from 'preact/compat'
@@ -307,5 +308,5 @@ export const Card = ({ title, open, children, gap = 10, ...more }: { title?: str
   </div>
 /** Under a list that starts short. */
 export const ShowAll = ({ all, onClick, pill }: { all: boolean; onClick: () => void; pill?: boolean }) =>
-  <Button class={cx('small b pill', pill && 'glass')} style={pill ? { height: 40, padding: '0 18px', gap: 6, alignSelf: 'center' } : { width: '100%', height: 40, gap: 6 }} onClick={onClick}>{all ? 'Show less' : 'Show all'}<Chevron open={all} /></Button>
+  <Button class={cx('small b pill', pill && 'glass')} style={pill ? { height: 40, padding: '0 18px', gap: 6, alignSelf: 'center' } : { width: '100%', height: 40, gap: 6 }} onClick={(e: MouseEvent) => stretch((e.currentTarget as HTMLElement).parentElement, onClick)}>{all ? 'Show less' : 'Show all'}<Chevron open={all} /></Button>
 export { see }

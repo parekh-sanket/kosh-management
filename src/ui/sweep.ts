@@ -6,30 +6,33 @@ import { moves, pause, still } from './motion.ts'
 
 /** Deletes at once, and shows it on whatever has this `data-key`. `change` does the deleting, and may close the page it was asked on.
     What leaves is only a picture by then, so nothing waits for it and nothing can be deleted twice. */
-export function sweep(id: string, change: () => void) {
-  const mark = `[data-key="${CSS.escape(id)}"]`, pages = [...root().querySelectorAll<HTMLElement>('.sheet')].reverse()
+export const sweep = (id: string, change: () => void) => rearrange(change, id)
+/** The same without anything leaving: whatever is new comes in, and the others make room. */
+export const arrange = (change: () => void) => rearrange(change)
+function rearrange(change: () => void, id?: string) {
+  const mark = id === undefined ? '[data-key]' : `[data-key="${CSS.escape(id)}"]`, pages = [...root().querySelectorAll<HTMLElement>('.sheet')].reverse()
   // On the top-most page that shows it.
   const page = pages.find(p => p.querySelector(mark)) ?? root().querySelector<HTMLElement>(':scope > .fill')!, target = page.querySelector<HTMLElement>(mark)
-  if (!target || still() || !target.offsetWidth) { change(); return }
+  if (still() || id !== undefined && !target?.offsetWidth) { change(); return }
   const all = () => [...page.querySelectorAll<HTMLElement>('[data-key]')], old = new Map(all().map(el => [el.dataset.key!, { el, box: boxOf(el) }]))
   const cards = [...page.querySelectorAll<HTMLElement>('[data-grow]')].map(el => ({ el, height: el.offsetHeight })), editing = !!entry.value
-  const picture = target.cloneNode(true) as HTMLElement, from = old.get(id)!.box, quiet = [...old.values()].filter(o => o.el.classList.contains('place'))
+  const picture = id !== undefined && target!.cloneNode(true) as HTMLElement, quiet = [...old.values()].filter(o => o.el.classList.contains('place'))
   for (const { el } of quiet) el.style.transition = 'none'
   flushSync(change)
   const now = all().map(el => ({ el, key: el.dataset.key!, box: boxOf(el) }))
   requestAnimationFrame(() => { for (const { el } of quiet) el.style.transition = '' })
-  if (now.some(n => n.key === id)) return
+  if (id !== undefined && now.some(n => n.key === id)) return
   // First the page on top gets out of the way.
   const delay = layers.value.some(l => l.closing) ? pause(260) : editing && !entry.value ? pause(170) : 0
-  leave(picture, from, page.classList.contains('sheet') ? 25 : 5, delay)
+  if (picture) leave(picture, old.get(id!)!.box, page.classList.contains('sheet') ? 25 : 5, delay)
 
-  const slide = { ...moves(300, .15), delay: delay + pause(150), fill: 'backwards' as const }, moved = new Map<Element, { x: number; y: number }>()
+  const slide = { ...moves(300, .15), delay: delay + (picture ? pause(150) : 0), fill: 'backwards' as const }, moved = new Map<Element, { x: number; y: number }>()
   // The card around a line gets smaller. What is below it follows by itself.
   let shrinks = false
   for (const { el, height } of cards) if (el.isConnected && Math.abs(el.offsetHeight - height) > 1) { shrinks = true; el.animate([{ height: `${height}px` }, { height: `${el.offsetHeight}px` }], slide) }
   for (const { el, key, box } of now) {
     const was = old.get(key)?.box, outer = el.parentElement!.closest('[data-key]'), by = (outer && moved.get(outer)) ?? { x: 0, y: 0 }
-    if (!was) { el.animate([{ opacity: 0 }, { opacity: 1 }], slide); continue }
+    if (!was) { if (!outer || old.has(outer.getAttribute('data-key')!)) el.animate([{ opacity: 0, scale: .94 }, { opacity: 1, scale: 1 }], slide); continue }
     const x = was.x - box.x, y = was.y - box.y
     moved.set(el, { x, y })
     if (shrinks && el.querySelector('[data-grow]')) continue

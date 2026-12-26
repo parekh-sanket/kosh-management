@@ -1,3 +1,4 @@
+import { arrive } from '../ui/flow.ts'
 import type { ComponentChildren, VNode } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { backupText, readBackup, spreadsheet } from '../core/backup.ts'
@@ -9,7 +10,7 @@ import { Pour } from '../ui/liquid.tsx'
 import { colour } from '../ui/theme.ts'
 import { ReorderList, Swipe } from '../ui/move.tsx'
 import { BottomBar, Button, CategoryIcon, Chevron, ChoiceIcon, cx, EditorPage, Glow, hexOfChoice, IconGrid, IconTile, MainButton, NameField, nextHex, Pill, RemoveButton, Scroll, SheetBar, Sign, Tick } from '../ui/parts.tsx'
-import { sweep } from '../ui/sweep.ts'
+import { arrange, sweep } from '../ui/sweep.ts'
 import { layoutText, readLayout, sectionHint, sectionTitle, type Section } from '../ui/sections.ts'
 import { AddCategory, CategoryEditor } from './category.tsx'
 import { HomeLayoutOptions, HomeTopOptions } from './home.tsx'
@@ -123,7 +124,7 @@ const askRemove = (list: 'people' | 'payments', c: Choice, then?: () => void) =>
 function ChoiceEditor({ first, list, close }: { first: Choice; list: 'people' | 'payments'; close: () => void }) {
   const [c, set] = useState(first), old = store.item(list, first.id), closed = useRef(false), payment = list === 'payments', name = c.name.trim(), icon = choiceIcon(c, payment), [hex] = useState(() => old ? hexOfChoice(first.id) : nextHex(list))
   // The name field can still answer after the page closed, which must not bring back something removed.
-  const save = () => { if (closed.current || !name || !store.saveItem(list, c)) return; closed.current = true; close() }
+  const save = () => { if (closed.current || !name || !store.saveItem(list, c)) return; closed.current = true; close(); arrive(c.id, !old) }
   return <EditorPage title={`${old ? 'Edit' : 'New'} ${nouns[list]}`} hex={hex} ready={!!name} close={close} save={save}>
     <div class="col" style={{ gap: 18, alignItems: 'center' }}><span key={icon} class="bubble"><IconTile name={icon} hex={hex} size={104} /></span><NameField value={c.name} onType={name => set({ ...c, name })} focus={!old} onDone={save} /></div>
     {/* Follows the name until you pick one. */}
@@ -142,7 +143,7 @@ function Categories({ back, close }: PageProps) {
     {store.active('people').map(p => {
       const all = store.categoriesFor(p.id), byId = new Map(all.map(c => [c.id, c])), on = p.id === open
       return <div key={p.id} data-key={`of-${p.id}`} style={{ paddingBottom: on ? 10 : 0 }}>
-        <Button aria-expanded={on} disabled={on} class="glass card row" style={{ width: '100%', gap: 12, minHeight: 66, padding: '0 18px 0 12px', marginBottom: 7 }} onClick={() => setOpened(p.id)}><ChoiceIcon choice={p} /><span class="col grow" style={{ gap: 1 }}><span class="heading b one">{p.name}</span><span class="small m">{all.length === 1 ? '1 category' : `${all.length} categories`}</span></span><Chevron open={on} /></Button>
+        <Button aria-expanded={on} disabled={on} class="glass card row" style={{ width: '100%', gap: 12, minHeight: 66, padding: '0 18px 0 12px', marginBottom: 7 }} onClick={() => arrange(() => setOpened(p.id))}><ChoiceIcon choice={p} /><span class="col grow" style={{ gap: 1 }}><span class="heading b one">{p.name}</span><span class="small m">{all.length === 1 ? '1 category' : `${all.length} categories`}</span></span><Chevron open={on} /></Button>
         {on && <div class="fade" style={{ paddingLeft: 14 }}><ReorderList ids={all.map(c => c.id)} height={63} onDrop={ids => { store.arrange(p.id, ids.map(id => byId.get(id)!)) }} draw={id => { const c = byId.get(id)!; return <Swipe actions={() => [{ name: 'Remove', sign: 'trash', red: true, run: () => remove(c) }]}>
           <Button class="inner tile row" style={{ width: '100%', height: 58, gap: 12, padding: '0 18px 0 11px' }} onClick={() => present(done => <CategoryEditor category={c} close={done} />)}><CategoryIcon category={c} size={38} /><span class="col grow" style={{ gap: 1 }}><span class="b one">{c.name}</span><span class="small m one">{sharing(c)}</span></span><Handle /></Button></Swipe> }} /></div>}
       </div>

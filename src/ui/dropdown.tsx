@@ -1,3 +1,4 @@
+import { useEnter } from './flow.ts'
 import type { ComponentChildren } from 'preact'
 import { useId, useRef, useState } from 'preact/hooks'
 import { addDays, addMonths, dayOf, daysInMonth, firstWeekday, monthName, monthRange, monthYear, movedTo, MONTHS, sameDay, shortDayTitle, startOfDay, WEEKDAYS, weekdayOf, year, yearRange } from '../core/dates.ts'
@@ -76,17 +77,17 @@ export function MonthGrid({ month, week, cell }: { month: number; week?: number;
 }
 /** Picks a day up to today, or with `after` any day from that one on. A dot marks the days on which this person, or anyone, spent something. */
 function CalendarPicker({ date, person, onPick, after }: { date: number; person: string | undefined; onPick: (at: number) => void; after?: number | undefined }) {
-  const [month, setMonth] = useState(monthRange(date).from), now = Date.now(), latest = after === undefined && month === monthRange(now).from
+  const [month, setMonth] = useState(monthRange(date).from), now = Date.now(), latest = after === undefined && month === monthRange(now).from, days = useEnter(month, (a, b) => b - a)
   const spent = store.bars(person ? { person } : {}, monthRange(month), 'day')
   const step = (sign: string, name: string, by: number, off = false) => <Button label={name} disabled={off} class="circle" style={{ width: 44, height: 44, opacity: off ? .25 : 1 }} onClick={() => setMonth(addMonths(month, by))}><Sign name={sign} size={15} weight={2} /></Button>
   return <div class="col" style={{ gap: 10, padding: 4 }}>
     <div class="row"><span class="b grow" style={{ paddingLeft: 8 }}>{monthYear(month)}</span>{step('left', 'Previous month', -1)}{step('right', 'Next month', 1, latest)}</div>
-    <MonthGrid month={month} week={42} cell={(at, day) => {
+    <div ref={days}><MonthGrid month={month} week={42} cell={(at, day) => {
       const on = sameDay(at, date), today = sameDay(at, now), future = after === undefined ? at > now : at < after
       return <Button key={day} disabled={future} aria-pressed={on} class="small b center" style={{ height: 42, borderRadius: 14, position: 'relative', color: on ? 'var(--background)' : future ? 'color-mix(in srgb, var(--muted) 45%, transparent)' : 'var(--ink)', background: on ? 'var(--ink)' : future ? 'none' : 'color-mix(in srgb, var(--ink) 5%, transparent)', boxShadow: today && !on ? 'inset 0 0 0 2px var(--ink)' : 'none' }} onClick={() => onPick(movedTo(date, at))}>
         {day}{spent[day - 1]! > 0 && <span style={{ position: 'absolute', bottom: 5, left: '50%', marginLeft: -2, width: 4, height: 4, borderRadius: 2, background: 'currentColor' }} />}
       </Button>
-    }} />
+    }} /></div>
   </div>
 }
 export const DateDropdown = ({ date, person, onPick, height = 44, style, after, title, name }: { date: number; person: string | undefined; onPick: (at: number) => void; height?: number; style?: object; after?: number; title?: string; name?: string }) =>
@@ -97,10 +98,10 @@ export interface MonthChoice { person: string | undefined; categoryID: string | 
 /** Picks any month of any year since your first expense. Each shows what was spent in it. */
 function MonthPicker({ choice: c, close }: { choice: MonthChoice; close: () => void }) {
   const now = Date.now(), first = monthRange(store.firstDate ?? now).from, [shown, setShown] = useState(year(c.selected ?? c.off ?? now))
-  const january = new Date(shown, 0, 1).getTime(), q: Query = { ...(c.person ? { person: c.person } : {}), ...(c.categoryID ? { categoryID: c.categoryID } : {}) }, spent = store.bars(q, yearRange(january), 'month')
+  const months = useEnter(shown, (a, b) => b - a), january = new Date(shown, 0, 1).getTime(), q: Query = { ...(c.person ? { person: c.person } : {}), ...(c.categoryID ? { categoryID: c.categoryID } : {}) }, spent = store.bars(q, yearRange(january), 'month')
   return <div class="col" style={{ gap: 8, padding: 4 }}>
     <div class="row"><StepButton onClick={shown > year(first) ? () => setShown(shown - 1) : undefined} /><span class="b center grow">{shown}</span><StepButton later onClick={shown < year(now) ? () => setShown(shown + 1) : undefined} /></div>
-    <div class="grid3" style={{ gap: 6 }}>{MONTHS.map((name, i) => {
+    <div ref={months} class="grid3" style={{ gap: 6 }}>{MONTHS.map((name, i) => {
       const start = addMonths(january, i), used = start >= first && start <= now, usable = used && start !== c.off
       return <Button key={i} disabled={!usable} label={`${name} ${shown}, ${used ? money(spent[i]!) : 'no data'}`} aria-pressed={start === c.selected} class={cx('inner tile col', start === c.selected && 'lit')} style={{ alignItems: 'center', justifyContent: 'center', gap: 1, height: 50, opacity: usable ? 1 : .35 }} onClick={() => { close(); c.pick(start) }}>
         <span class="small b">{name.slice(0, 3)}</span><span class="caption m">{used ? shortMoney(spent[i]!) : 'No data'}</span></Button>

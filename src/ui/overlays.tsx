@@ -1,3 +1,4 @@
+import { arrange } from './sweep.ts'
 import { signal } from '@preact/signals'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Kind } from '../core/insights.ts'
@@ -135,7 +136,7 @@ export function IslandNotice() {
       </button>
       {said.undo && <span class="row" style={{ gap: 6 }}>
         {/* Something deleted has to come back before it can be changed. */}
-        {said.undo.kind !== 'deleted' && small('Edit', () => { clear(); edit(e!) })}{small('Undo', () => store.performUndo(), `Undo, ${title}`)}</span>}
+        {said.undo.kind !== 'deleted' && small('Edit', () => { clear(); edit(e!) })}{small('Undo', () => arrange(() => { store.performUndo() }), `Undo, ${title}`)}</span>}
     </div>
   </div>
 }

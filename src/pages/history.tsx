@@ -1,3 +1,4 @@
+import { useEnter } from '../ui/flow.ts'
 import { flushSync, memo } from 'preact/compat'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { addDays, addMonths, dayOf, dayTitle, daysBetween, inRange, monthOf, monthRange, MONTHS, sameDay, sameMonth, sameYear, startOfDay, yearRange, type Range } from '../core/dates.ts'
@@ -39,20 +40,22 @@ export function History() {
   const picked = [category, payment].filter(Boolean).join(', '), place = [picked, f.when === 'all' ? '' : filterTitle(f)].filter(Boolean).join(', ')
   const everything = () => { filter.value = newFilter(); setSearch(false) }, twice = useTwice(everything), back = moved(f, -1), on = moved(f, 1), title = filterTitle(f)
   const list = useDays(query, page)
+  // Another time comes in from its side, another choice from below. Not while searching, which changes with every letter.
+  const shown = useEnter(JSON.stringify([f.when, f.from, f.to, f.person, f.categoryID, f.payment]), (a, b) => { const [w, x] = JSON.parse(a), [v, y] = JSON.parse(b); return w === v ? y - x : 0 })
   return <ScrollPage scroller={page} compact={{ title, amount: money(total) }} right={<PersonPicker value={who} onPick={show} all />}>
     <div class="col" style={{ padding: '0 16px 12px' }} onPointerDownCapture={e => { if (!(e.target as Element).closest('.swipe')) closeSwiped() }}>
       <div class="col" style={{ gap: 12, paddingBottom: 4 }}>
         <div class="col">
           <div class="row" style={{ gap: 4 }}><StepButton onClick={back && (() => set({ from: back.from }))} /><div class="grow" style={{ display: 'flex', justifyContent: 'center' }}><Period f={f} title={title} /></div><StepButton later onClick={on && (() => set({ from: on.from }))} /></div>
           {/* Double tap the total to see everything again. */}
-          <button type="button" class="center" onClick={twice}><Amount paise={total} size={46} max={350} roll /></button>
+          <button type="button" class="center" data-land onClick={twice}><Amount paise={total} size={46} max={350} roll /></button>
         </div>
         {f.when === 'custom' && <div class="row" style={{ gap: 8 }}><DateDropdown date={f.from} person={who} onPick={from => set({ from })} style={{ flex: '1 1 0' }} /><span class="small m">to</span><DateDropdown date={f.to} person={who} onPick={to => set({ to })} style={{ flex: '1 1 0' }} /></div>}
         <Ribbon f={f} query={all} />
         {/* Removed categories and ways to pay stay in these lists while old expenses use them. */}
         <div class="row" style={{ gap: 8, minHeight: 52 }}>
-          {searchOpen ? <div class="grow"><InputField sign="search" prompt={place ? `Search in ${place}` : 'Search notes'} value={f.text} onType={text => set({ text, wholeNote: undefined })} height={44} search input={field} /></div> : <>
-            <div class="grow"><ChipRow options={[{ value: undefined, title: 'All' }, ...categoryOptions(store.categoryChoices(who))] as Option<string | undefined>[]} value={f.categoryID} onPick={categoryID => set({ categoryID })} reset={{ to: undefined }} fade /></div>
+          {searchOpen ? <div class="grow fade"><InputField sign="search" prompt={place ? `Search in ${place}` : 'Search notes'} value={f.text} onType={text => set({ text, wholeNote: undefined })} height={44} search input={field} /></div> : <>
+            <div class="grow fade"><ChipRow options={[{ value: undefined, title: 'All' }, ...categoryOptions(store.categoryChoices(who))] as Option<string | undefined>[]} value={f.categoryID} onPick={categoryID => set({ categoryID })} reset={{ to: undefined }} fade /></div>
             <Dropdown options={[{ value: undefined, title: 'All ways to pay' }, ...store.data.payments.map(p => ({ value: p.id, title: p.name }))] as Option<string | undefined>[]} value={f.payment} onPick={payment => set({ payment })} reset={{ to: undefined }} clears={!!f.payment} name={payment ? `Paid by ${payment}` : 'Paid by'}
               class={payment ? 'pill on' : 'glass circle'} style={payment ? { ...pillStyle(44), maxWidth: 150 } : { width: 44, height: 44, flex: 'none' }} label={(name, open) => payment ? <PillWords title={name} open={open} active /> : <AppIcon name="creditcard" size={21} />} /></>}
           <IconButton name={searchOpen ? 'Close search' : 'Search'} sign={searchOpen ? 'close' : 'search'} onClick={() => {
@@ -62,7 +65,7 @@ export function History() {
         </div>
         {f.text && list.days.length > 0 && <div class="row" style={{ padding: '0 14px' }}><span class="m one grow">{place ? `Found in ${place}` : 'Found'}</span><span class="b">{money(store.summary(query).paise)}</span></div>}
       </div>
-      {!list.days.length && <div class="col" style={{ gap: 16, padding: '56px 0', alignItems: 'center' }}>
+      <div ref={shown}>{!list.days.length && <div class="col" style={{ gap: 16, padding: '56px 0', alignItems: 'center' }}>
         <EmptyNote title={f.text ? 'No note found' : 'No spending here'} text={isNarrowed(f) ? `Nothing matches${(f.text ? place : picked) ? ` in ${f.text ? place : picked}` : ' that'}.` : `Nothing was added for ${title}.`} />
         {f.text && place ? <Pill height={48} class="b" style={{ padding: '0 20px' }} onClick={() => set({ categoryID: undefined, payment: undefined, when: 'all' })}>Search everywhere</Pill>
           // Stays on the same dates.
@@ -70,7 +73,7 @@ export function History() {
       </div>}
       {/* One day has its date and total in the header already. */}
       {list.days.map(d => <Day key={d.at} at={d.at} title={f.when === 'day' ? '' : dayTitle(d.at)} rows={d.rows} lists={store.data} category={!f.categoryID} person={!f.person} payment={!f.payment} />)}
-      {list.more && <div ref={list.end} style={{ height: 1 }} />}
+      {list.more && <div ref={list.end} style={{ height: 1 }} />}</div>
     </div>
   </ScrollPage>
 }

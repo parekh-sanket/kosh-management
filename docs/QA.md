@@ -2,6 +2,17 @@
 
 What was checked for a new feature, and every problem that was found. Newest first.
 
+## Movement everywhere (26 December 2026)
+
+`tests/screens/still.ts` does 45 things and reports every change of the screen without movement. `tests/screens/saving.ts` checks that the flight of a saved amount never delays, hides or loses anything: quick ones one after another, Undo, leaving in the middle, from every page, animations off and very slow. Expenses are stored at the tap on Done, as before.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | After Done the page was cut away, and the total had changed already behind it | The amount flies to its category, the page closes into that card, and then the totals change |
+| 2 | Without movement: another tab, another person, another month or filter, Show all, the note going above the keyboard, the search field, the pages of a calendar, Undo, something new in a list | All move now |
+| 3 | The typed amount was shown twice at the start of its flight | Found while testing, fixed |
+| 4 | On an iPhone the page waited for the keyboard before making room | Fixed. It remembers the height of last time |
+
 ## A round for everything that can be touched (26 December 2026)
 
 Four ways of looking, because the earlier tests only checked what was already known:

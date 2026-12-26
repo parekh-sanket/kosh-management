@@ -1,6 +1,7 @@
 import { follow } from '../core/filter.ts'
 import { sameDay } from '../core/dates.ts'
 import { closeLayer, closePanel, demo, entry, filter, firstPerson, iPhone, layers, panel, question, root, settings, space, store } from './app.ts'
+import { follow as glideAlong } from './flow.ts'
 import { safeTop } from './overlays.tsx'
 import { isDark } from './theme.ts'
 
@@ -20,7 +21,8 @@ export function startPhone() {
   probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--top)'
   root().after(probe)
   // On a computer it is a phone in the middle of the window.
-  let full = 0, since = 0
+  let full = 0, seen = 0, whole = 0
+  try { [seen = 0, whole = 0] = (localStorage.getItem('keyboard') ?? '').split(' ').map(Number) } catch { /* Starts as new. */ }
   const fit = () => {
     const desk = innerWidth > 500 && innerHeight > 440, need = 880
     page.classList.toggle('desk', desk); page.classList.toggle('short', desk && innerHeight < need)
@@ -32,13 +34,14 @@ export function startPhone() {
       if (app.style.top === top && app.style.height === height) return
       Object.assign(app.style, { top, height, bottom: height && 'auto' }); page.classList.toggle('keys', !!height)
       if (height) { app.style.setProperty('--bottom', '0px'); requestAnimationFrame(() => (document.activeElement as HTMLElement | null)?.scrollIntoView?.({ block: 'center' })) } else app.style.removeProperty('--bottom')
+      glideAlong(app.querySelector<HTMLElement>('[data-low]'))
     }
-    if (desk || !view || !typing) { put('', ''); full = app.offsetHeight; return }
+    if (desk || !view || !typing) { put('', ''); full = app.offsetHeight; if (full !== whole) seen = 0; return }
     if (scrollY) scrollTo(0, 0)
     // Exactly the part of the screen that can be seen: an iPhone also moves it down, not only makes it smaller.
-    if (view.height < full - 80 && view.height > full * .3 && view.scale < 1.05) put(`${Math.round(view.offsetTop)}px`, `${Math.round(view.height)}px`)
-    // An iPhone that does not say how high its keyboard is: a bit more than the highest one.
-    else if (iPhone && since && performance.now() - since > 900) put('0px', `${Math.round(full * .53)}px`)
+    if (view.height < full - 80 && view.height > full * .3 && view.scale < 1.05) { if (Math.abs(seen - view.height) > 1) { seen = Math.round(view.height); whole = full; try { localStorage.setItem('keyboard', `${seen} ${full}`) } catch { /* Next time again. */ } } put(`${Math.round(view.offsetTop)}px`, `${Math.round(view.height)}px`) }
+    // Until an iPhone says how high its keyboard is: as high as last time, or a bit more than the highest one. So the page is in place before the keyboard is.
+    else if (iPhone) put('0px', `${seen || Math.round(full * .53)}px`)
     else put('', '')
   }
   fit()
@@ -49,10 +52,10 @@ export function startPhone() {
   addEventListener('resize', fit); view?.addEventListener('resize', fit); view?.addEventListener('scroll', () => { if (scrollY) scrollTo(0, 0); fit() })
   // While something is typed, look again and again: the keyboard slides, changes its height for emoji, and not every step is told.
   let looking = 0
-  addEventListener('focusin', () => { clearInterval(looking); if (!typingIn()) return; since ||= performance.now(); fit(); looking = window.setInterval(fit, 150) })
+  addEventListener('focusin', () => { clearInterval(looking); if (!typingIn()) return; fit(); looking = window.setInterval(fit, 150) })
   addEventListener('focusout', () => {
     // From one field to the next the keyboard stays.
-    setTimeout(() => { if (typingIn()) return; clearInterval(looking); since = 0; fit() })
+    setTimeout(() => { if (typingIn()) return; clearInterval(looking); fit() })
     // After the keyboard, an iPhone can leave the page moved up a little.
     setTimeout(() => { if (!typingIn()) { scrollTo(0, 0); fit() } }, 350)
   })

@@ -6,7 +6,9 @@ import { calm, confirm, entry, panel, question, settings, store, touch, type Ent
 import { DateDropdown, Dropdown, Options, PersonPicker } from '../ui/dropdown.tsx'
 import { farewell, Keypad } from '../ui/keypad.tsx'
 import { moves, still } from '../ui/motion.ts'
+import { fly, follow, into, land, setOff } from '../ui/flow.ts'
 import { sweep } from '../ui/sweep.ts'
+import { surface } from '../ui/theme.ts'
 import { Amount, Button, categoryOptions, CategoryIcon, Chevron, Glow, IconButton, InputField, keepTyping, Segments } from '../ui/parts.tsx'
 import { money } from '../core/money.ts'
 
@@ -28,7 +30,10 @@ export function EntryHost() {
     }
     const gone = () => setShown(now => now === current ? undefined : now)
     if (still()) { gone(); return }
-    const leaving = o ? el.animate([{ clipPath: full, opacity: 1 }, { opacity: 1, offset: .7 }, { clipPath: small, opacity: 0 }], { ...moves(200), fill: 'forwards' }) : el.animate([{ opacity: 1 }, { opacity: 0 }], { ...moves(150), fill: 'forwards' })
+    // It takes on the colour of the card while it gets small, so it becomes the card again.
+    const time = { ...moves(240), fill: 'forwards' as const }
+    if (o) { tint.current!.animate([{ opacity: 0 }, { opacity: 1, offset: .28 }, { opacity: 1 }], { ...time, easing: 'linear' }); el.animate([{ opacity: 1 }, { opacity: 1, offset: .5 }, { opacity: 0 }], { ...time, easing: 'linear' }) }
+    const leaving = o ? el.animate([{ clipPath: full }, { clipPath: small }], time) : el.animate([{ opacity: 1 }, { opacity: 0 }], { ...moves(150), fill: 'forwards' })
     leaving.onfinish = gone
     return () => leaving.cancel()
   }, [want])
@@ -43,7 +48,9 @@ function EntryPage({ entry: e }: { entry: Entry }) {
   const old = e.existing, [categoryID, setCategory] = useState(e.categoryID), [person, setPerson] = useState(e.person), [text, setText] = useState(old ? typedFrom(old.paise) : e.paise ? typedFrom(e.paise) : '')
   // Undefined until changed here: a new expense uses the first way to pay, and now.
   const [payment, setPayment] = useState(old?.payment), [date, setDate] = useState(old?.date), [note, setNote] = useState(old?.note ?? ''), [saved, setSaved] = useState(false), done = useRef(false)
-  const typing = useSignal(false), field = useRef<HTMLInputElement>(null), chooser = useRef<HTMLSpanElement>(null)
+  const typing = useSignal(false), field = useRef<HTMLInputElement>(null), chooser = useRef<HTMLSpanElement>(null), amount = useRef<HTMLSpanElement>(null), low = useRef<HTMLDivElement>(null), wrote = useRef(false)
+  if (typing.value) wrote.current = true
+  useLayoutEffect(() => follow(low.current), [typing.value])
   const category = store.category(categoryID), hex = hexOf(category), paise = typedPaise(text), sum = typedSum(text), paidBy = payment ?? store.usable('payments')
   // Only closes this screen, never one that was opened after it.
   const close = () => { if (entry.value?.id === e.id) { field.current?.blur(); calm(); entry.value = undefined } }
@@ -56,7 +63,12 @@ function EntryPage({ entry: e }: { entry: Entry }) {
     if (!store.save(expense)) return
     // It is saved already; this only shows the tick for a moment.
     done.current = true; field.current?.blur(); setSaved(true)
-    setTimeout(() => { close(); calm(250) }, farewell())
+    setOff(farewell())
+    setTimeout(() => {
+      // An expense that is on the screen already closes into its own line.
+      if (entry.value?.id === e.id) { const to = fly(amount.current?.firstElementChild, [expense.id, categoryID]); if (to && to.width > 60) e.origin = into(to, surface(hex), 26) }
+      close(); calm(250)
+    }, farewell())
   }
 
   const own = store.categoriesFor(person), choices = categoryOptions(category && !own.some(c => c.id === category.id) ? [...own, category] : own)
@@ -80,28 +92,28 @@ function EntryPage({ entry: e }: { entry: Entry }) {
         <div class="row" style={{ gap: 8, flex: 'none' }}>
           <IconButton name="Close" sign="close" onClick={close} />
           <span ref={chooser} class="row grow" style={{ minWidth: 0 }}><Dropdown options={choices} value={categoryID} onPick={setCategory} tiles class="glass pill" style={{ height: 44, gap: 8, padding: '0 14px 0 6px', maxWidth: '100%' }}
-            label={(name, open) => <><CategoryIcon category={category} size={34} /><span class={`b two ${old || name.length > 12 ? 'small' : ''}`} style={{ minWidth: 0 }}>{name}</span><Chevron open={open} /></>} /></span>
+            label={(name, open) => <><span key={categoryID} class="bubble"><CategoryIcon category={category} size={34} /></span><span class={`b two ${old || name.length > 12 ? 'small' : ''}`} style={{ minWidth: 0 }}>{name}</span><Chevron open={open} /></>} /></span>
           {old && <IconButton name="Delete" sign="trash" red onClick={() => confirm(`Delete ${money(old.paise)}${old.note ? ` for ${shortened(old.note, 40)}` : ''}?`, undefined, 'Delete', () => sweep(old.id, () => { store.delete(old); close() }))} />}
           <PersonPicker value={person} onPick={pick} compact={compact} {...(old ? { keeping: old.person } : {})} />
         </div>
         {/* Tapping the amount goes back to it from the note. */}
         <button type="button" class="circle grow" style={{ width: '100%', minHeight: 0 }} onClick={() => field.current?.blur()}>
-          <span style={{ position: 'relative', opacity: paise ? 1 : .35 }}><Amount text={typedShown(text)} size={66} max={340} typed />
+          <span ref={amount} style={{ position: 'relative', opacity: paise ? 1 : .35, transition: 'opacity calc(.15s * var(--pace))' }}><Amount text={typedShown(text)} size={66} max={340} typed />
             {/* Hangs below, so the amount stays where it is while you add up. */}
             {sum && <span class="heading m" style={{ position: 'absolute', left: '50%', top: 'calc(100% + 4px)', width: 330, translate: '-50% 0', overflow: 'hidden', whiteSpace: 'nowrap', display: 'flex', justifyContent: sum.length > 34 ? 'flex-end' : 'center' }}><span style={{ flex: 'none' }}>{sum}</span></span>}
           </span>
         </button>
       </div>
-      <Notes category={categoryID} note={note} typing={typing.value} use={v => { setNote(v); field.current?.blur() }} />
-      <InputField sign="compose" prompt="Add a note" value={note} onType={setNote} height={48} done focused={typing} input={field} />
-      {!(typing.value && touch) && <>
+      <div ref={low} data-low class="col" style={{ gap: 8, flex: 'none' }}><Notes category={categoryID} note={note} typing={typing.value} use={v => { setNote(v); field.current?.blur(); land(field.current?.parentElement) }} />
+      <InputField sign="compose" prompt="Add a note" value={note} onType={setNote} height={48} done focused={typing} input={field} /></div>
+      {!(typing.value && touch) && <div class={wrote.current ? 'col fade' : 'col'} style={{ gap: 8, flex: 'none' }}>
         <div class="row" style={{ gap: 8 }}>
           {/* The same width for every date, so the ways to pay beside it stay put. */}
           <DateDropdown date={date ?? Date.now()} person={person} onPick={setDate} height={48} style={{ width: 116, flex: 'none' }} />
           <Payments value={paidBy} keeping={old?.payment} onPick={setPayment} />
         </div>
         <div style={{ paddingTop: 4 }}><Keypad value={text} onType={v => { setText(v); field.current?.blur() }} title="Done" hex={hex} done={saved} active={!typing.value} onReturn={save} onEscape={close} /></div>
-      </>}
+      </div>}
     </div>
     {/* Catches a second tap on the button, which would otherwise land on the page behind. */}
     {saved && <div class="fill" />}

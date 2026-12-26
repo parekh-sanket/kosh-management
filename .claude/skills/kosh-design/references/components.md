@@ -46,6 +46,10 @@ Look here before making anything. Each is made in Preact with TypeScript. The wo
 | `TabBar` | `src/ui/tabbar.tsx` | The bar at the bottom, and the + |
 | `Swipe` | `src/ui/move.tsx` | A row with actions behind it |
 | `sweep` | `src/ui/sweep.ts` | Deletes something with a `data-key`: it is swiped away and the others close the gap. Use it for every delete |
+| `arrange` | `src/ui/sweep.ts` | Changes a list: what is new comes in, the others make room |
+| `useEnter` | `src/ui/flow.ts` | What it is put on comes in softly when its key changes, from the side you say |
+| `stretch`, `arrive`, `land` | `src/ui/flow.ts` | A card that gets longer, something new, and "here it is" |
+| `fly`, `useLanded` | `src/ui/flow.ts` | A saved amount flies to where it counts, and totals wait for it |
 | `ReorderList`, `useReorder` | `src/ui/move.tsx` | Hold and drag into another order |
 | `Keypad` | `src/ui/keypad.tsx` | Typing an amount, with + and the key that saves |
 

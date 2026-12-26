@@ -1,3 +1,4 @@
+import { useEnter } from '../ui/flow.ts'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { addDays, addMonths, dayMonth, dayOf, monthName, monthRange, monthYear, sameMonth, wideMonth } from '../core/dates.ts'
 import { newFilter, type Filter } from '../core/filter.ts'
@@ -43,12 +44,12 @@ export function Overview() {
   const spent = store.spentOn({ ...asked(who), range: monthRange(start) }), pour = `${who} ${month}`
   const go = (at: number) => { const next = at >= monthRange(now).from ? undefined : at; setMonth(next); if (compared === (next ?? monthRange(now).from)) setCompared(undefined) }
   const pick = (id: string) => setPicked(picked === id ? undefined : id), before = addMonths(start, -1), other = compared ?? before, compare = (at: number) => setCompared(at === before ? undefined : at)
-  const shownMonth: MonthChoice = { person: who, categoryID, selected: start, pick: go }, name = categoryID && store.name('categories', categoryID)
+  const shownMonth: MonthChoice = { person: who, categoryID, selected: start, pick: go }, name = categoryID && store.name('categories', categoryID), shown = useEnter(start, (a, b) => b - a), whose = useEnter(who)
   return <ScrollPage scroller={page} compact={{ title: `${!pace ? 'Spent' : pace.left < 0 ? 'Over budget' : 'Left'}, ${wideMonth(start).slice(0, 3)}`, amount: money(pace ? Math.abs(pace.left) : spent) }} right={<PersonPicker value={who} onPick={show} all />}>
-    <div class="col" style={{ gap: 14, padding: '0 16px 12px' }}>
+    <div ref={whose} class="col" style={{ gap: 14, padding: '0 16px 12px' }}>
       <div class="col" style={{ gap: 10 }}>
         <MonthSteps start={start} choice={shownMonth} onShow={go} />
-        <Hero who={who} main={main} pace={pace} spent={spent} start={start} moment={moment} picked={picked} pick={pick} pour={pour} />
+        <div data-land ref={shown}><Hero who={who} main={main} pace={pace} spent={spent} start={start} moment={moment} picked={picked} pick={pick} pour={pour} /></div>
         <Summary pace={pace} f={f} spent={spent} month={month} who={who} />
       </div>
       {readLayout(settings.sections.value).filter(s => !s.hidden).map(({ section }) => {
