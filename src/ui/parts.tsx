@@ -5,7 +5,7 @@ import type { ButtonHTMLAttributes, ComponentChildren, CSSProperties, HTMLAttrib
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { choiceIcon, grey, hexOf, shortened, type Category, type Choice } from '../core/model.ts'
 import { money } from '../core/money.ts'
-import { store, twice } from './app.ts'
+import { iPhone, store, twice } from './app.ts'
 import { art, path, signs } from './art.ts'
 import { colour, ink, see, useGlow } from './theme.ts'
 
@@ -236,15 +236,18 @@ export function InputField({ sign, prompt, value, onType, height = 52, search, d
 }
 export function NameField({ value, onType, focus, onDone }: { value: string; onType: (v: string) => void; focus?: boolean; onDone?: () => void }) {
   const field = useRef<HTMLInputElement>(null)
-  useEffect(() => { if (focus) field.current!.focus({ preventScroll: true }) }, [])
+  // Not on an iPhone: it would not open its keyboard for this, only for a tap.
+  useEffect(() => { if (focus && !iPhone) field.current!.focus({ preventScroll: true }) }, [])
   return <div class="glass" style={{ borderRadius: 99, width: '100%' }}><input ref={field} class="heading b" style={{ width: '100%', height: 50, padding: '0 18px' }} aria-label="Name" placeholder="Name" value={value} autocomplete="off" enterkeyhint="done" maxlength={60} onInput={e => onType(typed(e))} onKeyDown={enter(() => onDone?.())} /></div>
 }
+/** For a button used while typing. Else the keyboard goes first, the page moves, and the finger is no longer on the button. */
+export const keepTyping = (e: Event) => e.preventDefault()
 /** Icons to pick from, five in a row. */
 export const IconGrid = memo(({ title, icons, selected, hex, onPick }: { title: string; icons: string[]; selected: string; hex: number; onPick: (icon: string) => void }) =>
   <div class="col" style={{ gap: 10 }}>
     <span class="small b m one" style={{ paddingLeft: 4 }}>{title}</span>
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
-      {icons.map(icon => <Button key={icon} label={icon.replaceAll('.', ' ')} aria-pressed={icon === selected} class={cx('inner tile circle', icon === selected && 'lit')} style={{ height: 64, borderRadius: 20 }} onClick={() => onPick(icon)}><AppIcon name={icon} size={32} glow={colour(hex)} /></Button>)}
+      {icons.map(icon => <Button key={icon} label={icon.replaceAll('.', ' ')} aria-pressed={icon === selected} class={cx('inner tile circle', icon === selected && 'lit')} style={{ height: 64, borderRadius: 20 }} onMouseDown={keepTyping} onClick={() => onPick(icon)}><AppIcon name={icon} size={32} glow={colour(hex)} /></Button>)}
     </div>
   </div>)
 

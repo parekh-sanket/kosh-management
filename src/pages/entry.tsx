@@ -7,7 +7,7 @@ import { DateDropdown, Dropdown, Options, PersonPicker } from '../ui/dropdown.ts
 import { farewell, Keypad } from '../ui/keypad.tsx'
 import { moves, still } from '../ui/motion.ts'
 import { sweep } from '../ui/sweep.ts'
-import { Amount, Button, categoryOptions, CategoryIcon, Chevron, Glow, IconButton, InputField, Segments } from '../ui/parts.tsx'
+import { Amount, Button, categoryOptions, CategoryIcon, Chevron, Glow, IconButton, InputField, keepTyping, Segments } from '../ui/parts.tsx'
 import { money } from '../core/money.ts'
 
 /** Opens the amount page out of the card that was tapped, and closes it back into the same place. */
@@ -46,7 +46,7 @@ function EntryPage({ entry: e }: { entry: Entry }) {
   const typing = useSignal(false), field = useRef<HTMLInputElement>(null), chooser = useRef<HTMLSpanElement>(null)
   const category = store.category(categoryID), hex = hexOf(category), paise = typedPaise(text), sum = typedSum(text), paidBy = payment ?? store.usable('payments')
   // Only closes this screen, never one that was opened after it.
-  const close = () => { if (entry.value?.id === e.id) { field.current?.blur(); entry.value = undefined } }
+  const close = () => { if (entry.value?.id === e.id) { field.current?.blur(); calm(); entry.value = undefined } }
 
   // The newest of everything, so that Done straight after a key saves what was typed.
   const save = () => {
@@ -56,7 +56,7 @@ function EntryPage({ entry: e }: { entry: Entry }) {
     if (!store.save(expense)) return
     // It is saved already; this only shows the tick for a moment.
     done.current = true; field.current?.blur(); setSaved(true)
-    setTimeout(() => { calm(250); close() }, farewell())
+    setTimeout(() => { close(); calm(250) }, farewell())
   }
 
   const own = store.categoriesFor(person), choices = categoryOptions(category && !own.some(c => c.id === category.id) ? [...own, category] : own)
@@ -129,6 +129,6 @@ function Notes({ category, note, typing, use }: { category: string; note: string
 }
 /** A note to use again. One from another category shows that category's icon. */
 export const NoteChip = ({ hint: n, use }: { hint: NoteHint; use: (text: string) => void }) =>
-  <Button label={n.text + (n.other ? `, from ${store.name('categories', n.other)}` : '')} class="inner row small b" style={{ height: 38, borderRadius: 19, gap: 7, padding: `0 14px 0 ${n.other ? 7 : 14}px`, flex: 'none', whiteSpace: 'nowrap' }} onPointerDown={(e: Event) => { if (!touch) e.preventDefault() }} onClick={() => use(n.text)}>
+  <Button label={n.text + (n.other ? `, from ${store.name('categories', n.other)}` : '')} class="inner row small b" style={{ height: 38, borderRadius: 19, gap: 7, padding: `0 14px 0 ${n.other ? 7 : 14}px`, flex: 'none', whiteSpace: 'nowrap' }} onMouseDown={keepTyping} onClick={() => use(n.text)}>
     {n.other && <CategoryIcon category={store.category(n.other)} size={25} />}{shortened(n.text, 20)}</Button>
 export { Options }

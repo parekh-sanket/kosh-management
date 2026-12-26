@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { root } from './app.ts'
+import { panel, root } from './app.ts'
 import { pause, swallowTap } from './motion.ts'
 import { Sign } from './parts.tsx'
 
@@ -113,7 +113,7 @@ export function Swipe({ id, actions, children }: { id?: string; actions: () => A
     onPointerDown={e => { if (closeOpen && closeOpen !== close) closeOpen(); Object.assign(at.current, { x: e.clientX, y: e.clientY, from: at.current.now, on: false, off: e.button !== 0 }) }}
     onPointerMove={e => {
       const s = at.current, dx = (e.clientX - s.x) / phoneScale(), dy = e.clientY - s.y
-      if (s.off || lifting || !e.buttons) return
+      if (s.off || lifting || panel.value || !e.buttons) return
       if (!s.on) {
         if (Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx)) { s.off = true; return }
         if (Math.abs(dx) < 9 || !s.from && dx > 0) return

@@ -76,7 +76,7 @@ export const who = () => everyone.value || store.active('people').length < 2 ? u
 export const someone = () => store.usable('people', person.value)
 export function show(id: string | undefined) { everyone.value = id === undefined; if (id !== undefined) person.value = id }
 export function firstPerson() { person.value = undefined; everyone.value = false }
-export function add(categoryID: string, person: string, more: Partial<Entry> = {}) { entry.value = { id: newKey(), categoryID, person, ...more } }
+export function add(categoryID: string, person: string, more: Partial<Entry> = {}) { calm(300); entry.value = { id: newKey(), categoryID, person, ...more } }
 export function edit(e: Expense, origin?: Origin) { add(e.categoryID, e.person, { existing: e, ...(origin ? { origin } : {}) }) }
 /** Opens History with these expenses. */
 export function showExpenses(wanted: Filter) { closeLayers(); show(wanted.person); filter.value = wanted; screen.value = 'History' }
@@ -105,7 +105,7 @@ export interface Box { x: number; y: number; width: number; height: number }
 /** The one drop-down that is open. */
 export interface Panel { id: string; box: Box; width: number; draw: (close: () => void) => ComponentChildren; twice?: (() => void) | undefined; opened: number }
 export const panel = signal<Panel | undefined>(undefined)
-export const closePanel = () => { panel.value = undefined }
+export const closePanel = () => { if (panel.value) calm(); panel.value = undefined }
 
 export interface Question { title: string; text?: string; buttons: { name: string; red?: boolean; run?: () => void }[] }
 export const question = signal<Question | undefined>(undefined)

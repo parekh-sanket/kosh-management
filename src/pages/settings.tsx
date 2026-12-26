@@ -4,7 +4,7 @@ import { backupText, readBackup, spreadsheet } from '../core/backup.ts'
 import { newFilter } from '../core/filter.ts'
 import { choiceIcon, listed, newID, nouns, paymentIcons, peopleIcons, type Category, type Choice } from '../core/model.ts'
 import { account, getReady, signIn, signOut, status, syncNow, unsafe } from '../online/account.ts'
-import { confirm, demo, filter, iPhone, noteCounts, present, settings, speeds, store, tell, touch, warnChoices } from '../ui/app.ts'
+import { calm, confirm, demo, filter, iPhone, noteCounts, present, settings, speeds, store, tell, touch, warnChoices } from '../ui/app.ts'
 import { Pour } from '../ui/liquid.tsx'
 import { colour } from '../ui/theme.ts'
 import { ReorderList, Swipe } from '../ui/move.tsx'
@@ -22,7 +22,7 @@ const Info = ({ children, side = 6 }: { children: ComponentChildren; side?: numb
 /** The settings menu. Each row opens its own page, which slides in over the menu. */
 export function Settings({ close, page: first }: { close: () => void; page?: Page }) {
   const [at, setAt] = useState<{ page: Page | undefined; from: Page | 'menu' | undefined; moved: boolean }>({ page: first, from: undefined, moved: false }), start = useRef<{ x: number; y: number }>(undefined)
-  const go = (page?: Page) => setAt(old => old.page === page ? old : { page, from: old.page ?? 'menu', moved: true }), back = () => go()
+  const go = (page?: Page) => { calm(); setAt(old => old.page === page ? old : { page, from: old.page ?? 'menu', moved: true }) }, back = () => go()
   // Both pages move together. The one that leaves stays until it is out of sight.
   const pages = at.from ? [at.from, at.page ?? 'menu'] as const : [at.page ?? 'menu'] as const, moves = (name: string) => `${name} calc(.28s * var(--span)) var(--snappy) both`
   return <><Glow />{pages.map(page => { const leaves = page === at.from

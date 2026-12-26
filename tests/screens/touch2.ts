@@ -51,6 +51,6 @@ await step(p, 'an iPhone', async () => {
   for (const k of ['1', '1', '2', '0', '9']) await p.tap(await key(k), 0); await p.wait(100); ok('every key types once', await amount() === '₹11,209', await amount()); ok('and its switch was tapped', await p.run("[...document.querySelectorAll('.tap input')].filter(i=>i.checked).length") === 3)
   await p.wait(1200); ok('no keyboard is expected', await p.run("document.getElementById('app').offsetHeight") === 667)
   await p.tap(await key('Delete digit'), 60); ok('deleting too', await amount() === '₹1,120', await amount()); await p.tap('Add a note', 1300); ok('a keyboard of unknown height: the note is high enough', await p.run("document.activeElement.getBoundingClientRect().bottom") < 667 * .55)
-  await p.run('document.activeElement.blur()'); await p.wait(500); await p.tap('Close', 300); await p.tap('Settings', 400); await p.tap('Vibration', 400); await p.snap(`${S}touch2-vibration.png`); await p.tap('Off', 200); await p.run("document.querySelector('.shade').click()"); await p.wait(300); await p.tap('Food', 300); ok('off: no switches', !await count('.tap'))
+  await p.run('document.activeElement.blur()'); await p.wait(500); await p.tap('Close', 600); await p.tap('Settings', 400); await p.tap('Vibration', 400); await p.snap(`${S}touch2-vibration.png`); await p.tap('Off', 200); await p.run("document.querySelector('.shade').click()"); await p.wait(300); await p.tap('Food', 300); ok('off: no switches', !await count('.tap'))
 })
 console.log('U problems:', p.problems); await p.close(); process.exit()

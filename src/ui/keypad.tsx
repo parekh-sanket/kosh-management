@@ -36,10 +36,10 @@ export function Keypad({ value, onType, title, hex = 0xA6EBC3, done = false, act
   last.current = { ...last.current, onReturn, onEscape, active }
   const type = (text: string) => { if (text !== now.current) { now.current = text; onType(text) } }, key = (c: string) => type(press(now.current, c)), back = () => type(now.current.slice(0, -1))
   useEffect(() => {
-    const depth = layers.value.length
+    const open = () => layers.value.filter(l => !l.closing).length, depth = open()
     // A real keyboard works too: digits, point, plus, delete, return and escape.
     const down = (e: KeyboardEvent) => {
-      if (!last.current.active || e.metaKey || e.ctrlKey || layers.value.length !== depth || panel.value || question.value || document.activeElement instanceof HTMLInputElement) return
+      if (!last.current.active || e.metaKey || e.ctrlKey || open() !== depth || panel.value || question.value || document.activeElement instanceof HTMLInputElement) return
       if (e.key === 'Enter') last.current.onReturn(); else if (e.key === 'Escape') last.current.onEscape(); else if (e.key === 'Backspace') back(); else if (/^[\d.+]$/.test(e.key)) key(e.key); else return
       e.preventDefault()
     }

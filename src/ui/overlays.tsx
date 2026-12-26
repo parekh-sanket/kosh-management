@@ -4,7 +4,7 @@ import { Kind } from '../core/insights.ts'
 import { money, whole } from '../core/money.ts'
 import { shortened } from '../core/model.ts'
 import { undoMessage } from '../core/store.ts'
-import { closeLayer, closePanel, edit, entry, layers, panel, question, root, screen, show, store, twice, type Layer, type Panel } from './app.ts'
+import { calm, closeLayer, closePanel, edit, entry, layers, panel, question, root, screen, show, store, twice, type Layer, type Panel } from './app.ts'
 import { pause } from './motion.ts'
 import { budgetTitle } from './liquid.tsx'
 import { BudgetPicture, Button, CategoryIcon, cx } from './parts.tsx'
@@ -18,11 +18,14 @@ function Sheet({ layer, first }: { layer: Layer; first: boolean }) {
   useEffect(() => {
     // Pull it down to close it, from anywhere that is not scrolled itself.
     const el = sheet.current!
-    let y = 0, x = 0, at = 0, state = 0
-    const start = (e: TouchEvent) => { const t = e.touches[0]!; y = t.clientY; x = t.clientX; at = e.timeStamp; state = e.touches.length === 1 && !(e.target as Element).closest('input, .place') ? 1 : 0 }
+    let y = 0, x = 0, at = 0, state = 0, id = 0
+    // Only the finger that began. Another one, like the thumb that holds the phone, changes nothing.
+    const mine = (all: TouchList) => [...all].find(t => t.identifier === id)
+    const start = (e: TouchEvent) => { if (state === 2) return; const t = e.touches[0]!; y = t.clientY; x = t.clientX; at = e.timeStamp; id = t.identifier; state = e.touches.length === 1 && !(e.target as Element).closest('input, .place') ? 1 : 0 }
     const move = (e: TouchEvent) => {
-      if (!state) return
-      const dy = e.touches[0]!.clientY - y, dx = e.touches[0]!.clientX - x
+      const t = mine(e.touches)
+      if (!state || !t) return
+      const dy = t.clientY - y, dx = t.clientX - x
       if (state === 1) {
         if (Math.hypot(dx, dy) < 8) return
         const scroll = (e.target as Element).closest('.scroll')
@@ -33,9 +36,10 @@ function Sheet({ layer, first }: { layer: Layer; first: boolean }) {
       el.style.transform = `translateY(${Math.max(dy, 0)}px)`
     }
     const end = (e: TouchEvent) => {
-      if (state !== 2) return
+      const t = mine(e.changedTouches)
+      if (state !== 2 || !t) return
       state = 0
-      const dy = e.changedTouches[0]!.clientY - y
+      const dy = t.clientY - y
       el.style.animation = ''
       if (dy > 130 || dy > 40 && dy / Math.max(e.timeStamp - at, 1) > .6) close()
       else { el.style.animation = 'none'; el.style.transition = 'transform calc(.28s * var(--span)) var(--smooth)'; el.style.transform = '' }
@@ -50,7 +54,7 @@ function Sheet({ layer, first }: { layer: Layer; first: boolean }) {
     <div ref={sheet} class={cx('sheet', layer.small && 'small-sheet')} role="dialog" aria-modal="true">{layer.draw(close)}</div>
   </div>
 }
-export const Sheets = () => <>{layers.value.map((l, i) => <Sheet key={l.id} layer={l} first={!i} />)}</>
+export const Sheets = () => <>{layers.value.map((l, i) => <Sheet key={l.id} layer={l} first={i === Math.max(layers.value.findIndex(l => !l.closing), 0)} />)}</>
 
 /** What was open a moment ago stays while it fades out. It takes no taps by then. */
 function useFading<T>(open: T | undefined): [T | undefined, boolean] {
@@ -92,7 +96,7 @@ export function OpenDropdown() { const [p, closing] = useFading(panel.value); re
 export function Ask() {
   const [q, closing] = useFading(question.value)
   if (!q) return null
-  const answer = (run?: () => void) => { question.value = undefined; run?.() }
+  const answer = (run?: () => void) => { calm(); question.value = undefined; run?.() }
   return <div class={cx('fill', closing && 'closing')} style={{ zIndex: 70 }} inert={closing}>
     <div class="shade" style={{ animationDuration: 'calc(.15s * var(--pace))', background: 'rgb(0 0 0 / .35)' }} />
     <div class={cx('ask glass', closing && 'closing')} role="alertdialog" aria-label={q.title}>

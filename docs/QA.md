@@ -2,6 +2,28 @@
 
 What was checked for a new feature, and every problem that was found. Newest first.
 
+## A round for everything that can be touched (26 December 2026)
+
+Four ways of looking, because the earlier tests only checked what was already known:
+
+- **Random fingers** (`tests/screens/monkey.ts`): taps, holds, drags, swipes, typing, second fingers, interruptions, by chance. After every few, nothing may be stuck, hidden, on top of something else or lost. It finds the vanishing card in the version before the fix, and nothing in this one.
+- **Double taps and second fingers** (`tests/screens/twice.ts`): each check failed first, then passed.
+- **Apple's engine**: the main pages in WebKit, which the iPhone uses too.
+- **A second pair of eyes** read all the code that answers touches.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | Tapping a suggested note while typing did nothing | Fixed |
+| 2 | Tapping an icon while searching for one did not choose it | Fixed |
+| 3 | A double tap on X opened Settings, which is behind it | Fixed |
+| 4 | A double tap on a category also typed a digit, or opened the keyboard | Fixed |
+| 5 | A double tap on Delete or Cancel opened the expense behind the question. The same beside a menu | Fixed |
+| 6 | A double tap on another tab went back to the first person and dropped the filters | Fixed |
+| 7 | Adding a person or a way to pay on an iPhone: the page shrank to half with no keyboard | Fixed. Tap Name to type |
+| 8 | A page pulled down while a second finger touched the screen stayed hanging | Fixed |
+| 9 | Sliding after holding an expense also swiped its line open, behind the menu | Fixed |
+| 10 | The page behind blinked when one pop-up followed another | Fixed |
+
 ## Keyboard, holding, deleting, rolling digits and vibration (26 December 2026)
 
 ### Is older data safe?

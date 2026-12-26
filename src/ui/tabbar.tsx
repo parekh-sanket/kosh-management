@@ -9,12 +9,14 @@ const tabs: [Screen, string][] = [['Home', 'home'], ['Overview', 'overview'], ['
 
 /** Pages in the glass bar; the one action, adding, is its own button under the right thumb. */
 export function TabBar() {
-  const row = useRef<HTMLDivElement>(null), last = useRef(0), now = Date.now(), alerts = budgetsFor(store, who()).filter(b => warning(store, b, settings.warnAt.value, now)).length + sharedWarnings(store, who(), settings.warnAt.value, now).length
+  const row = useRef<HTMLDivElement>(null), last = useRef(0), came = useRef(-twice), now = Date.now(), alerts = budgetsFor(store, who()).filter(b => warning(store, b, settings.warnAt.value, now)).length + sharedWarnings(store, who(), settings.warnAt.value, now).length
   useSlider(row, screen.value)
   const tap = (tab: Screen) => {
     const at = performance.now(), again = at - last.current < twice
     last.current = at
-    if (tab !== screen.value) { screen.value = tab; return }
+    if (tab !== screen.value) { screen.value = tab; came.current = performance.now(); return }
+    // The second half of a double tap that switched to it.
+    if (performance.now() - came.current < twice) return
     // Tapping the open tab drops every filter. A second quick tap also goes back to the first person.
     clears.value++; filter.value = newFilter()
     if (again) firstPerson()
