@@ -100,7 +100,8 @@ export class Store {
         for (const item of next.lists[kind] as { id: string }[]) {
           const t = was[item.id] ?? [this.returned(item.id, back) ?? now, now]
           // One that stays the same keeps its time, and time never goes back.
-          mine[item.id] = same(old.get(item.id), item) ? t : [t[0], Math.max(now, was[item.id] ? t[1] + 1 : 0)]
+          // One that came with the app and was never touched is older than any change, here or on another phone.
+          mine[item.id] = same(old.get(item.id), item) ? was[item.id] ?? [1, 1] : [t[0], Math.max(now, was[item.id] ? t[1] + 1 : 0)]
           old.delete(item.id)
         }
         for (const id of old.keys()) gone.push({ kind, id, deletedAt: Math.max(now, (was[id]?.[1] ?? 0) + 1), createdAt: was[id]?.[0] ?? now })

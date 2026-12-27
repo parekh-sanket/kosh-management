@@ -36,7 +36,7 @@ const wrong = () => p.run<string[]>(`(async()=>{const bad=[],app=document.getEle
   if(q('.swipe .front').filter(e=>e.style.transform).length>1)bad.push('two lines open')
   if(/NaN|undefined|Infinity|\\[object/.test(app.innerText))bad.push('odd text '+app.innerText.match(/.{0,20}(NaN|undefined|Infinity|\\[object).{0,20}/)[0])
   const {store,layers,entry,question,panel}=await import('/src/ui/app.ts');if(!layers.value.length&&!entry.value&&!question.value&&!panel.value&&!typing){const t=q('.tabbar button').at(-1);if(t){const r=t.getBoundingClientRect();if(!t.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))bad.push('the + cannot be tapped')}}
-  if(app.querySelector(':scope>.fill').inert!==!!entry.value)bad.push('page asleep');return bad})()`)
+  if(!entry.value&&!document.querySelector('.sheet,.menu,.ask,[role=dialog],.shade')&&![250,380,500,600].some(y=>app.querySelector(':scope>.fill>.fill').contains(document.elementFromPoint(app.getBoundingClientRect().x+104,y))))bad.push('page takes no taps');return bad})()`)
 const data = () => p.run<string>("(async()=>{const {store}=await import('/src/ui/app.ts');await store.settled();return JSON.stringify([store.table.size,store.summary({}).paise,store.data.categories,store.data.people,store.data.payments,store.data.budgets])})()")
 const end = Date.now() + seconds * 1000, all = actions.flatMap(a => Array(a[0]).fill(a) as typeof a[])
 let n = 0, reloads = 0; const kinds = new Map<string, number>()

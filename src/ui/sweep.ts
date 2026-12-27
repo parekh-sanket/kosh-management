@@ -19,6 +19,8 @@ function rearrange(change: () => void, id?: string) {
   const picture = id !== undefined && target!.cloneNode(true) as HTMLElement, quiet = [...old.values()].filter(o => o.el.classList.contains('place'))
   for (const { el } of quiet) el.style.transition = 'none'
   flushSync(change)
+  // Measured without what is still moving from the last time.
+  for (const a of document.getAnimations()) if (a.id === 'arrange') a.cancel()
   const now = all().map(el => ({ el, key: el.dataset.key!, box: boxOf(el) }))
   requestAnimationFrame(() => { for (const { el } of quiet) el.style.transition = '' })
   if (id !== undefined && now.some(n => n.key === id)) return
@@ -26,18 +28,18 @@ function rearrange(change: () => void, id?: string) {
   const delay = layers.value.some(l => l.closing) ? pause(260) : editing && !entry.value ? pause(170) : 0
   if (picture) leave(picture, old.get(id!)!.box, page.classList.contains('sheet') ? 25 : 5, delay)
 
-  const slide = { ...moves(300, .15), delay: delay + (picture ? pause(150) : 0), fill: 'backwards' as const }, moved = new Map<Element, { x: number; y: number }>()
+  const slide = { ...moves(300, .15), delay: delay + (picture ? pause(150) : 0), fill: 'backwards' as const }, named = { ...slide, id: 'arrange' }, moved = new Map<Element, { x: number; y: number }>()
   // The card around a line gets smaller. What is below it follows by itself.
   let shrinks = false
-  for (const { el, height } of cards) if (el.isConnected && Math.abs(el.offsetHeight - height) > 1) { shrinks = true; el.animate([{ height: `${height}px` }, { height: `${el.offsetHeight}px` }], slide) }
+  for (const { el, height } of cards) if (el.isConnected && Math.abs(el.offsetHeight - height) > 1) { shrinks = true; el.animate([{ height: `${height}px` }, { height: `${el.offsetHeight}px` }], named) }
   for (const { el, key, box } of now) {
     const was = old.get(key)?.box, outer = el.parentElement!.closest('[data-key]'), by = (outer && moved.get(outer)) ?? { x: 0, y: 0 }
-    if (!was) { if (!outer || old.has(outer.getAttribute('data-key')!)) el.animate([{ opacity: 0, scale: .94 }, { opacity: 1, scale: 1 }], slide); continue }
+    if (!was) { if (!outer || old.has(outer.getAttribute('data-key')!)) el.animate([{ opacity: 0, scale: .94 }, { opacity: 1, scale: 1 }], named); continue }
     const x = was.x - box.x, y = was.y - box.y
     moved.set(el, { x, y })
     if (shrinks && el.querySelector('[data-grow]')) continue
-    if (Math.hypot(x - by.x, y - by.y) > .5) el.animate([{ translate: `${x - by.x}px ${y - by.y}px` }, { translate: '0px 0px' }], slide)
-    if (el.classList.contains('place') && Math.hypot(was.width - box.width, was.height - box.height) > 1) el.animate([{ width: `${was.width}px`, height: `${was.height}px` }, { width: `${box.width}px`, height: `${box.height}px` }], slide)
+    if (Math.hypot(x - by.x, y - by.y) > .5) el.animate([{ translate: `${x - by.x}px ${y - by.y}px` }, { translate: '0px 0px' }], named)
+    if (el.classList.contains('place') && Math.hypot(was.width - box.width, was.height - box.height) > 1) el.animate([{ width: `${was.width}px`, height: `${was.height}px` }, { width: `${box.width}px`, height: `${box.height}px` }], named)
   }
 }
 

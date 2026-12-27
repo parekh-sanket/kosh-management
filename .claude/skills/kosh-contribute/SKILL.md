@@ -56,6 +56,11 @@ Every feature is checked twice. In the second round, look for what the first did
    node tests/screens/saving.ts
    node tests/screens/still.ts
    node tests/screens/closing.ts
+   node tests/screens/people.ts
+   node tests/screens/smooth.ts
+   node tests/screens/analysis.ts
+   node tests/screens/choices.ts
+   node tests/screens/opening.ts
    node tests/screens/monkey.ts 7 50
    node tests/screens/account.ts
    node tests/screens/return.ts

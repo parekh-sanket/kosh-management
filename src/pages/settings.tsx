@@ -1,11 +1,13 @@
 import { arrive } from '../ui/flow.ts'
 import type { ComponentChildren, RefObject, VNode } from 'preact'
+import { flushSync } from 'preact/compat'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { backupText, readBackup, spreadsheet } from '../core/backup.ts'
 import { newFilter } from '../core/filter.ts'
 import { choiceIcon, listed, newID, nouns, paymentIcons, peopleIcons, type Category, type Choice } from '../core/model.ts'
 import { account, getReady, signIn, signOut, status, syncNow, unsafe } from '../online/account.ts'
-import { calm, confirm, demo, filter, iPhone, noteCounts, present, settings, speeds, store, tell, touch, warnChoices } from '../ui/app.ts'
+import { calm, confirm, demo, filter, iPhone, noteCounts, present, settings, speeds, store, tell, touch, warnChoices, root } from '../ui/app.ts'
+import { moves, place, still } from '../ui/motion.ts'
 import { Pour } from '../ui/liquid.tsx'
 import { colour } from '../ui/theme.ts'
 import { ReorderList, Swipe } from '../ui/move.tsx'
@@ -22,18 +24,46 @@ const Info = ({ children, side = 6 }: { children: ComponentChildren; side?: numb
 
 /** The settings menu. Each row opens its own page, which slides in over the menu. */
 export function Settings({ close, page: first }: { close: () => void; page?: Page }) {
-  const [at, setAt] = useState<{ page: Page | undefined; from: Page | 'menu' | undefined; moved: boolean }>({ page: first, from: undefined, moved: false }), start = useRef<{ x: number; y: number }>(undefined), menuAt = useRef(0)
-  const go = (page?: Page) => { calm(); setAt(old => old.page === page ? old : { page, from: old.page ?? 'menu', moved: true }) }, back = () => go()
+  const [at, setAt] = useState<{ page: Page | undefined; from: Page | 'menu' | undefined; held?: boolean }>({ page: first, from: undefined }), menuAt = useRef(0)
+  const divs = useRef(new Map<string, HTMLElement>()), was = useRef(new Map<string, string>()), finger = useRef({ id: -1, x: 0, y: 0, then: 0, on: false, page: first })
+  /** Where both pages are, also halfway, so that the next movement goes on from there. */
+  const look = () => { was.current = new Map([...divs.current].map(([name, el]) => [name, place(el).transform])) }
+  const go = (page?: Page) => { calm(); if (at.page === page && !at.held) return; look(); setAt(old => ({ page, from: old.page === page ? old.from : old.page ?? 'menu' })) }, back = () => go()
   // Both pages move together. The one that leaves stays until it is out of sight.
-  const pages = at.from ? [at.from, at.page ?? 'menu'] as const : [at.page ?? 'menu'] as const, moves = (name: string) => `${name} calc(.26s * var(--span)) var(--smooth) both`
-  return <><Glow />{pages.map(page => { const leaves = page === at.from
-    return <div key={page} class="fill" inert={leaves} style={at.moved ? { animation: moves(leaves ? at.page ? 'toleft' : 'toright' : at.page ? 'fromright' : 'fromleft') } : {}}
-      onAnimationEnd={e => { if (e.target === e.currentTarget && leaves) setAt(now => ({ ...now, from: undefined })) }}
-      // Swipe from the left edge to go back, as everywhere on iPhone.
-      onTouchStart={e => { const t = e.touches[0]!; start.current = t.clientX < 30 ? { x: t.clientX, y: t.clientY } : undefined }}
-      onTouchEnd={e => { const t = e.changedTouches[0]!, s = start.current; if (at.page && s && t.clientX - s.x > 70 && Math.abs(t.clientY - s.y) < t.clientX - s.x) back() }}>
-      {page === 'menu' ? <Menu open={go} close={close} at={menuAt} /> : <Content page={page} back={back} close={close} />}
-    </div> })}</>
+  const pages = at.from ? [at.from, at.page ?? 'menu'] as const : [at.page ?? 'menu'] as const
+  useLayoutEffect(() => {
+    if (!at.from || at.held) return
+    const done = () => setAt(now => now.from === at.from && now.page === at.page ? { page: now.page, from: undefined } : now), deeper = !!at.page, time = { ...moves(260), fill: 'both' as const }
+    for (const el of divs.current.values()) el.style.transform = ''
+    if (still()) { done(); return }
+    const run = (name: string, start: string, end: string) => { const el = divs.current.get(name), old = was.current.get(name); return el?.animate([{ transform: old ?? start }, { transform: end }], time) }
+    const all = [run(at.from, 'none', `translateX(${deeper ? -100 : 100}%)`), run(at.page ?? 'menu', `translateX(${deeper ? 100 : -100}%)`, 'none')], end = setTimeout(done, time.duration)
+    return () => { clearTimeout(end); for (const a of all) a?.cancel() }
+  }, [at])
+  // Swipe from the left edge to go back, as everywhere on iPhone. The page comes along with the finger, and the menu behind it.
+  const hold = (x: number) => { const by = Math.max(x, 0), wide = root().offsetWidth, page = divs.current.get(finger.current.page!), menu = divs.current.get('menu'); if (page) page.style.transform = `translateX(${by}px)`; if (menu) menu.style.transform = `translateX(${by - wide}px)` }
+  const touches = {
+    onTouchStart: (e: TouchEvent) => { const t = e.touches[0]!; if (finger.current.on) return; finger.current = { id: at.page && !at.from && e.touches.length === 1 && t.clientX < 30 ? t.identifier : -1, x: t.clientX, y: t.clientY, then: performance.now(), on: false, page: at.page } },
+    onTouchMove: (e: TouchEvent) => {
+      const f = finger.current, t = [...e.touches].find(t => t.identifier === f.id)
+      if (!t) return
+      const dx = t.clientX - f.x
+      if (!f.on) { if (Math.abs(t.clientY - f.y) > 12 && Math.abs(t.clientY - f.y) > dx) { f.id = -1; return } if (dx < 10) return; f.on = true; flushSync(() => setAt({ page: undefined, from: f.page!, held: true })) }
+      if (e.cancelable) e.preventDefault()
+      e.stopPropagation(); hold(dx)
+    },
+    onTouchEnd: (e: TouchEvent) => {
+      const f = finger.current, t = [...e.changedTouches].find(t => t.identifier === f.id)
+      if (!t) return
+      const dx = t.clientX - f.x, far = dx > 70 || dx > 24 && dx / Math.max(performance.now() - f.then, 1) > .5
+      if (!f.on) { f.id = -1; return }
+      f.id = -1; f.on = false; look(); calm()
+      setAt(far && e.type !== 'touchcancel' ? { page: undefined, from: f.page! } : { page: f.page, from: 'menu' })
+    },
+  }
+  return <><Glow />{pages.map(page => <div key={page} ref={el => { if (el) divs.current.set(page, el); else divs.current.delete(page) }} class="fill" aria-hidden={page === at.from} style={{ pointerEvents: page === at.from ? 'none' : 'auto' }} {...touches} onTouchCancel={touches.onTouchEnd}>
+    {page === 'menu' ? <Menu open={go} close={close} at={menuAt} /> : <Content page={page} back={back} close={close} />}
+  </div>)}</>
 }
 
 function Group({ title, inset = 66, rows }: { title?: string; inset?: number; rows: VNode[] }) {

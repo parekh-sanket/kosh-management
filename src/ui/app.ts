@@ -1,4 +1,4 @@
-import { signal, type Signal } from '@preact/signals'
+import { effect, signal, type Signal } from '@preact/signals'
 import type { ComponentChildren, VNode } from 'preact'
 import { newFilter, type Filter } from '../core/filter.ts'
 import type { Expense, Lists } from '../core/model.ts'
@@ -60,10 +60,15 @@ export interface Entry { id: number; categoryID: string; person: string; existin
 
 export const screen = signal<Screen>('Home')
 export const entry = signal<Entry | undefined>(undefined)
-/** The person last chosen at the top right. Undefined is the first one in the list, which is how the app always opens. */
-export const person = signal<string | undefined>(undefined)
+const chosen = `${space}.chosen`
+let kept: [string?, boolean?] = []
+try { const was = JSON.parse(localStorage.getItem(chosen) ?? '[]'); if (Array.isArray(was)) kept = [typeof was[0] === 'string' ? was[0] : undefined, was[1] === true] } catch { /* Starts as new. */ }
+/** The person last chosen at the top right. It only changes when you choose someone, and is still there the next time the app opens.
+    Undefined is the first one in the list. Only for this phone, so it is not one of the settings that are copied. */
+export const person = signal<string | undefined>(kept[0])
 /** Whether "All" is chosen. Home still needs one person, and keeps showing the last one. */
-export const everyone = signal(false)
+export const everyone = signal(!!kept[1])
+effect(() => { const now = [person.value ?? null, everyone.value]; try { if (now[0] || now[1]) localStorage.setItem(chosen, JSON.stringify(now)); else localStorage.removeItem(chosen) } catch { /* Kept until the app closes. */ } })
 /** Goes up when the open tab is tapped again: that page drops its filters. */
 export const clears = signal(0)
 export const filter = signal<Filter>(newFilter())
@@ -130,6 +135,8 @@ export function boxOf(el: Element): Box {
   return { x: (at.left - app.left) / scale, y: (at.top - app.top) / scale, width: at.width / scale, height: at.height / scale }
 }
 export const originOf = (el: Element, color: string, radius: number): Origin => ({ ...boxOf(el), color, radius })
+/** How much of the bottom of the screen the keyboard covers. The page itself stays as high as it is. */
+export const covered = signal(0)
 /** Whether a keyboard on the screen covers the keypad. A computer has none. */
 export const touch = matchMedia('(pointer: coarse)').matches
 /** Any iPhone or iPad. Only there a page can be put on the Home Screen this way. */

@@ -64,6 +64,15 @@ export function follow(f: Filter, last: number, now: number): Filter {
   const was = f.when === 'day' ? sameDay(f.from, last) : f.when === 'month' ? sameMonth(f.from, last) : f.when === 'year' && sameYear(f.from, last)
   return was ? { ...f, from: now } : f
 }
+/** Without choices that are not there at all any more. The same one when nothing changed. */
+export function existing(f: Filter, store: Store): Filter {
+  const pay = !f.payment || store.item('payments', f.payment), category = !f.categoryID || store.category(f.categoryID)
+  if (pay && category) return f
+  const next = { ...f }
+  if (!pay) delete next.payment
+  if (!category) delete next.categoryID
+  return next
+}
 /** Clears choices that were deleted in Settings, and a category this person does not have. */
 export function tidy(f: Filter, store: Store, person: string | undefined): Filter {
   const next = { ...f }

@@ -37,6 +37,14 @@ const done = <T>(request: IDBRequest<T>) => new Promise<T>((ok, no) => { request
 const finished = (tx: IDBTransaction) => new Promise<void>((ok, no) => { tx.oncomplete = () => ok(); tx.onabort = () => no(tx.error ?? new Error('Not stored')) })
 
 export const kept = 7
+/** How long to wait for the phone before trying again, in milliseconds. Writing everything at once may take longer. */
+const patience = { read: 1_200, write: 6_000, all: 60_000 }
+class Silent extends Error { constructor() { super('Your iPhone does not answer. Close the app and open it again.') } }
+/** The answer, or `Silent` when it takes too long. */
+export function within<T>(ms: number, work: Promise<T>) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  return Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Silent()), ms) })]).finally(() => clearTimeout(timer))
+}
 const logLimit = 4_000
 
 export class PhoneDisk implements Disk {
@@ -46,7 +54,8 @@ export class PhoneDisk implements Disk {
 
   /** Opened again when the phone closed it while the app was in the background. */
   private db() {
-    return this.opening ??= new Promise<IDBDatabase>((ok, no) => {
+    if (this.opening) return this.opening
+    const opening = new Promise<IDBDatabase>((ok, no) => {
       const request = indexedDB.open(this.name, 1)
       request.onupgradeneeded = () => {
         for (const store of ['lists', 'months', 'backups']) request.result.createObjectStore(store)
@@ -56,36 +65,62 @@ export class PhoneDisk implements Disk {
       request.onerror = () => no(request.error)
       request.onsuccess = () => {
         const db = request.result
-        db.onclose = () => { this.opening = undefined }
-        db.onversionchange = () => { db.close(); this.opening = undefined }
+        db.onclose = () => this.leave(opening)
+        db.onversionchange = () => { db.close(); this.leave(opening) }
         ok(db)
       }
-    }).catch(error => { this.opening = undefined; throw error })
+    }).catch(error => { this.leave(opening); throw error })
+    return this.opening = opening
   }
-  private async change(stores: string[], work: (tx: IDBTransaction) => void) {
+  /** Never uses this connection again. A newer one stays. */
+  private leave(opening: Promise<IDBDatabase>) { if (this.opening === opening) this.opening = undefined }
+  private async change(stores: string[], work: (tx: IDBTransaction) => void, limit = patience.write) {
     for (let attempt = 0; ; attempt++) {
+      const opening = this.db()
+      let tx: IDBTransaction | undefined
       try {
-        const tx = (await this.db()).transaction(stores, 'readwrite', { durability: 'strict' }), end = finished(tx)
-        // All of it or nothing: a mistake halfway takes back what was already written.
-        try { work(tx) } catch (error) { end.catch(() => {}); tx.abort(); throw error }
-        return await end
+        const all = async () => {
+          const now = (await opening).transaction(stores, 'readwrite', { durability: 'strict' }), end = finished(now)
+          tx = now
+          // All of it or nothing: a mistake halfway takes back what was already written.
+          try { work(now) } catch (error) { end.catch(() => {}); now.abort(); throw error }
+          return end
+        }
+        return await within(limit, all())
       } catch (error) {
+        // An iPhone that does not answer: what was under way is taken back first, so it can never be written later after all.
+        if (error instanceof Silent) { this.leave(opening); try { tx?.abort() } catch { /* It was just finished. Writing it again changes nothing. */ } }
         // A connection the phone had closed: once more with a new one.
-        if (attempt || !(error instanceof DOMException) || error.name === 'QuotaExceededError') throw error
-        this.opening = undefined
+        else if (!(error instanceof DOMException) || error.name === 'QuotaExceededError') throw error
+        if (attempt) throw error
+        this.leave(opening)
       }
     }
   }
 
   async load(): Promise<Saved | undefined> {
-    // Also when the phone had closed the connection while the app was away.
-    try { return await this.read() } catch { this.opening = undefined; return this.read() }
+    // Now and then an iPhone does not answer the first time. Then it is asked again, and the first answer counts, with the connection it came from.
+    const first = this.ask(), old = this.opening
+    let found = await within(patience.read, first).catch(error => { if (error instanceof Silent) return undefined; throw error })
+    if (!found) {
+      if (old) this.leave(old)
+      found = await Promise.any([first, this.ask()]).catch((e: AggregateError) => { throw e.errors[0] })
+    }
+    this.opening = found.opening
+    return found.saved ?? this.newestCopy()
   }
-  private async read(): Promise<Saved | undefined> {
-    const tx = (await this.db()).transaction(['lists', 'months', 'deletions'])
+  /** Reads everything and changes nothing. Also when the phone had closed the connection while the app was away. */
+  private async ask() {
+    const opening = this.db()
+    try { return { opening, saved: await this.read(await opening) } } catch { this.leave(opening); const again = this.db(); return { opening: again, saved: await this.read(await again) } }
+  }
+  private async read(db: IDBDatabase): Promise<Saved | undefined> {
+    const tx = db.transaction(['lists', 'months', 'deletions'])
     const [lists, months, deletions] = await Promise.all([done(tx.objectStore('lists').get('now')), done(tx.objectStore('months').getAll()), done(tx.objectStore('deletions').getAll())])
-    if (lists) return { ...lists, rows: (months as Row[][]).flat(), deletions }
-    // Nothing here although there are daily copies: the main data got lost. The newest copy is better than starting over.
+    return lists && { ...lists, rows: (months as Row[][]).flat(), deletions }
+  }
+  /** Nothing here although there are daily copies: the main data got lost. The newest copy is better than starting over. */
+  private async newestCopy(): Promise<Saved | undefined> {
     const copies = (await this.db()).transaction('backups').objectStore('backups'), days = (await done(copies.getAllKeys())).sort()
     if (!days.length) return undefined
     const copy = await done((await this.db()).transaction('backups').objectStore('backups').get(days.at(-1)!)) as { lists: { lists: Lists; times: Times }; months: Row[][]; deletions: Deletion[] }
@@ -116,7 +151,7 @@ export class PhoneDisk implements Disk {
       tx.objectStore('lists').put({ lists: all.lists, times: all.times }, 'now')
       for (const [key, rows] of byMonth(all.rows)) tx.objectStore('months').put(rows, key)
       for (const d of all.deletions) tx.objectStore('deletions').put(d)
-    })
+    }, patience.all)
   }
 
   /** One complete copy a day, for the last days the app was used. */
@@ -134,7 +169,7 @@ export class PhoneDisk implements Disk {
         const days = backups.getAllKeys()
         days.onsuccess = () => { for (const old of days.result.sort().slice(0, -kept)) backups.delete(old) }
       }
-    })
+    }, patience.all)
   }
 
   /** A diary of every change. If it cannot be written, the app goes on without it. */

@@ -1,4 +1,5 @@
-import { useRef } from 'preact/hooks'
+import type { RefObject } from 'preact'
+import { useLayoutEffect, useRef } from 'preact/hooks'
 
 // Everything moves with the springs of the iPhone app, and takes as long as it does there. One number,
 // from Settings, makes all of it faster or slower. Times are written as in the iPhone app.
@@ -29,6 +30,21 @@ export function setPace(to: number) {
 }
 /** For `animate`: a spring that takes `ms`. */
 export const moves = (ms: number, bounce = 0) => ({ duration: ms * rest * pace, easing: bounce ? springs.snappy : springs.smooth })
+/** Where something is right now, also in the middle of a movement. */
+export const place = (el: Element) => { const { transform, opacity } = getComputedStyle(el); return { transform, opacity } }
+/** Something that is closed while it still opens leaves from where it is by then, instead of jumping to its place first.
+    Looks in the moment before it is drawn as closing. */
+export function useLeaving(closing: boolean, ref: RefObject<HTMLElement | null>) {
+  const was = useRef<ReturnType<typeof place>>(undefined)
+  if (closing && !was.current && ref.current) was.current = place(ref.current)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (!closing) { if (was.current) { was.current = undefined; el.style.transform = ''; el.style.opacity = '' } return }
+    if (!was.current) return
+    el.style.transform = was.current.transform; el.style.opacity = was.current.opacity
+  }, [closing])
+}
 const easeOut = (t: number) => 1 - (1 - t) ** 3
 
 /** Numbers that glide to a new value. One clock drives them all, and it stands still when nothing moves. */

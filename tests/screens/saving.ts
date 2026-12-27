@@ -4,7 +4,7 @@ const p = await openPhone(U + '?demo=6'), q = await openPhone(U + '?demo=6')
 type P = typeof p
 const get = <T>(o: P, code: string) => o.run<T>(`(async()=>{const a=await import('/src/ui/app.ts');return ${code}})()`)
 const month = (o: P) => o.run<number>("Number([...document.querySelectorAll('[data-land] [aria-label^=\"₹\"]')].sort((a,b)=>parseFloat(getComputedStyle(b).fontSize)-parseFloat(getComputedStyle(a).fontSize))[0].ariaLabel.replace(/[₹,]/g,''))"), flying = (o: P) => o.run<number>("document.querySelectorAll('.flying').length"), type = async (o: P, keys: string) => { for (const k of keys) await o.tap(k, 0) }
-const calmNow = async (o: P, name: string) => ok(`${name}: nothing left behind`, !await flying(o) && !await o.run("document.querySelector('[role=dialog]')") && !await o.run("document.querySelector('#app>.fill').inert"))
+const calmNow = async (o: P, name: string) => ok(`${name}: nothing left behind`, !await flying(o) && !await o.run("document.querySelector('[role=dialog]')") && !await o.run("!document.querySelector('#app>.fill>.fill').contains(document.elementFromPoint(104,500))"))
 await Promise.all([(async () => {
   await step(p, 'home', async () => {
     const before = await month(p); await p.tap('Fuel', 700); await type(p, '120'); await p.tap('Done', 0); await p.run('window.t0=performance.now()')

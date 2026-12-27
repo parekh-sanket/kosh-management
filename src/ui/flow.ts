@@ -2,7 +2,7 @@ import { signal } from '@preact/signals'
 import { flushSync } from 'preact/compat'
 import { useLayoutEffect, useRef } from 'preact/hooks'
 import { boxOf, layers, root, type Box, type Origin } from './app.ts'
-import { moves, pause, still } from './motion.ts'
+import { moves, pause, place, still } from './motion.ts'
 
 // Small movements that show where something comes from and where it goes. All of them only show what has happened already:
 // nothing waits for them, and nothing is under them that takes a tap.
@@ -17,7 +17,11 @@ export function useEnter<K>(key: K, way: (old: K, now: K) => number = () => 0, f
     last.current = key
     if (old === key || still()) return
     const side = Math.sign(way(old, key))
-    ref.current?.animate([{ opacity: 0, transform: side ? `translateX(${side * far}px)` : 'translateY(8px)' }, { opacity: 1, transform: 'none' }], moves(230))
+    // Not from nothing, or the whole page would blink. Changed again halfway, it goes on from how much of it is seen.
+    const el = ref.current
+    if (!el) return
+    const half = el.getAnimations().length ? place(el) : undefined, start = side ? `translateX(${side * far}px)` : 'translateY(8px)'
+    el.animate([{ opacity: half ? Math.min(Math.max(Number(half.opacity), .35), .8) : .35, transform: half ? half.transform : start }, { opacity: 1, transform: 'none' }], moves(230))
   }, [key])
   return ref
 }
@@ -26,17 +30,27 @@ export function stretch(el: HTMLElement | null, change: () => void) {
   if (!el || still()) { change(); return }
   const old = el.offsetHeight
   flushSync(change)
-  if (Math.abs(el.offsetHeight - old) > 1) el.animate([{ height: `${old}px`, overflow: 'hidden' }, { height: `${el.offsetHeight}px`, overflow: 'hidden' }], moves(260))
+  for (const a of el.getAnimations()) if (a.id === 'stretch') a.cancel()
+  if (Math.abs(el.offsetHeight - old) > 1) el.animate([{ height: `${old}px`, overflow: 'hidden' }, { height: `${el.offsetHeight}px`, overflow: 'hidden' }], moves(260)).id = 'stretch'
 }
-/** Follows something that sits at the bottom to its new place, as when the keyboard comes and goes. From wherever it is right now. */
-export function follow(el: HTMLElement | null | undefined) {
-  if (!el) return
-  const running = el.getAnimations().filter(a => a.id === 'follow'), shift = running.length ? new DOMMatrix(getComputedStyle(el).transform).f : 0, old = el.dataset.y
-  for (const a of running) a.cancel()
-  const now = boxOf(el).y, by = Number(old) + shift - now
-  el.dataset.y = String(now)
-  if (old === undefined || Math.abs(by) < 2 || still()) return
-  el.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], moves(220)).id = 'follow'
+/** Glides from an old place to where it is now, on top of any other movement it is in. */
+const glideFrom = (el: HTMLElement, y: number) => {
+  const by = y - boxOf(el).y
+  if (Math.abs(by) >= 1 && !still()) el.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { ...moves(220), composite: 'add' }).id = 'glide'
+}
+const stop = (el: HTMLElement) => { for (const a of el.getAnimations()) if (a.id === 'glide') a.cancel() }
+/** What is marked with data-low makes room for the keyboard, and glides there from wherever it is right now. */
+export function glide(change: () => void) {
+  const all = [...root().querySelectorAll<HTMLElement>('[data-low]')].filter(el => !el.parentElement!.closest('[data-low]')).map(el => ({ el, y: boxOf(el).y }))
+  change()
+  for (const { el, y } of all) { stop(el); glideFrom(el, y) }
+}
+/** The same for one thing that gets another place because `key` changes. */
+export function useGlide<K>(ref: { current: HTMLElement | null }, key: K) {
+  const last = useRef(key), y = useRef<number | undefined>(undefined)
+  if (last.current !== key && ref.current) y.current = boxOf(ref.current).y
+  last.current = key
+  useLayoutEffect(() => { const el = ref.current, from = y.current; y.current = undefined; if (el && from !== undefined) { stop(el); glideFrom(el, from) } }, [key])
 }
 
 // MARK: Saving

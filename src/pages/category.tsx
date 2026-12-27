@@ -1,7 +1,7 @@
-import { arrive } from '../ui/flow.ts'
+import { arrive, useGlide } from '../ui/flow.ts'
 import { sweep } from '../ui/sweep.ts'
 import { useSignal } from '@preact/signals'
-import { useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 import { hexOf, listed, newIcon, newID, palette, suggestedIcons, type Category } from '../core/model.ts'
 import { iconGroups, search } from '../core/icons.ts'
 import { confirm, present, store } from '../ui/app.ts'
@@ -29,7 +29,8 @@ export function AddCategory({ person, close }: { person: string; close: () => vo
 }
 
 export function CategoryEditor({ category: first, onSave, close }: { category: Category; onSave?: (c: Category) => void; close: () => void }) {
-  const [c, set] = useState(first), [words, setWords] = useState(''), searching = useSignal(false), name = c.name.trim(), hex = hexOf(c), old = store.category(first.id), change = (more: Partial<Category>) => set(now => ({ ...now, ...more }))
+  const [c, set] = useState(first), [words, setWords] = useState(''), searching = useSignal(false), rest = useRef<HTMLDivElement>(null), name = c.name.trim(), hex = hexOf(c), old = store.category(first.id), change = (more: Partial<Category>) => set(now => ({ ...now, ...more }))
+  useGlide(rest, searching.value)
   // Icons that fit the name you typed. Not shown while the name is still the saved one.
   const fitting = !name || name === old?.name ? [] : suggestedIcons(name), found = words.trim() ? search(words) : undefined
   // Keep the colour that is showing when only the icon changes.
@@ -47,9 +48,10 @@ export function CategoryEditor({ category: first, onSave, close }: { category: C
       </div>
     </div>}
     {!searching.value && store.active('people').length > 1 && <div class="col" style={{ gap: 8 }}><span class="small b m" style={{ paddingLeft: 4 }}>Who it is for</span><PeopleChips value={c.people} onPick={people => change({ people })} /></div>}
-    <InputField sign="search" prompt="Search icons: petrol, bank, grocery" value={words} onType={setWords} search focused={searching} />
+    <div ref={rest} class="col" style={{ gap: 20 }}><InputField sign="search" prompt="Search icons: petrol, bank, grocery" value={words} onType={setWords} search focused={searching} />
     {found ? found.length ? icons(found.length === 1 ? '1 icon' : `${found.length} icons`, found) : <div style={{ padding: '40px 0' }}><EmptyNote title="No icon found" text="Try a simpler word, like food, bill or travel." /></div>
       : <>{fitting.length > 0 && icons(`Suggested for ${name}`, fitting)}{iconGroups.map(g => icons(g.name, g.icons))}
         {old && <RemoveButton title={store.isShared(old) ? 'Remove for all' : 'Remove category'} onClick={() => confirm(`Remove ${old.name}?`, store.isShared(old) ? 'It is removed for all people who have it. Old expenses stay.' : 'Old expenses stay.', 'Remove', () => sweep(old.id, () => { if (store.removeItem('categories', old)) close() }))} />}</>}
+    </div>
   </EditorPage>
 }

@@ -1,7 +1,7 @@
 import { useRef } from 'preact/hooks'
 import { newFilter } from '../core/filter.ts'
 import { budgetsFor, sharedWarnings, warning } from '../core/insights.ts'
-import { add, clears, filter, firstPerson, originOf, screen, settings, someone, store, tell, twice, who, type Screen } from './app.ts'
+import { add, clears, filter, originOf, screen, settings, someone, store, tell, twice, who, type Screen } from './app.ts'
 import { AppIcon, Button, cx, Sign, useSlider } from './parts.tsx'
 import { see } from './theme.ts'
 
@@ -9,17 +9,14 @@ const tabs: [Screen, string][] = [['Home', 'home'], ['Overview', 'overview'], ['
 
 /** Pages in the glass bar; the one action, adding, is its own button under the right thumb. */
 export function TabBar() {
-  const row = useRef<HTMLDivElement>(null), last = useRef(0), came = useRef(-twice), now = Date.now(), alerts = budgetsFor(store, who()).filter(b => warning(store, b, settings.warnAt.value, now)).length + sharedWarnings(store, who(), settings.warnAt.value, now).length
+  const row = useRef<HTMLDivElement>(null), came = useRef(-twice), now = Date.now(), alerts = budgetsFor(store, who()).filter(b => warning(store, b, settings.warnAt.value, now)).length + sharedWarnings(store, who(), settings.warnAt.value, now).length
   useSlider(row, screen.value)
   const tap = (tab: Screen) => {
-    const at = performance.now(), again = at - last.current < twice
-    last.current = at
     if (tab !== screen.value) { screen.value = tab; came.current = performance.now(); return }
     // The second half of a double tap that switched to it.
     if (performance.now() - came.current < twice) return
-    // Tapping the open tab drops every filter. A second quick tap also goes back to the first person.
+    // Tapping the open tab drops every filter. The person stays: only choosing one changes that.
     clears.value++; filter.value = newFilter()
-    if (again) firstPerson()
   }
   return <div class="row tabbar" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, gap: 8, padding: '8px 16px calc(8px + var(--bottom))' }}>
     <div class="frost pill grow" style={{ height: 60, padding: 5 }}><div ref={row} class="row" style={{ position: 'relative', width: '100%' }}>

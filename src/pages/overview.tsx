@@ -128,7 +128,7 @@ function Trend({ who, main, categoryID, start, moment, month, other, compared, c
     other={compared === undefined && !month ? undefined : monthName(other)} choice={{ person: who, categoryID, off: start, selected: other, pick: compare }} pour={pour} open={day => open({ when: 'day', from: addDays(start, day - 1), ...q })} />
 }
 function Months({ title, data, shown, choice, other, start, pour, onPick }: { title: string; data: Insights; shown: MonthChoice; choice: MonthChoice; other: number; start: number; pour: string; onPick: (month: number) => void }) {
-  const hold = useHoldForMonth(shown), r = comparison(store, start, { kind: 'month', month: other }, choice.person, choice.categoryID), name = r.upTo ? `1 to ${r.upTo} ${monthName(other)}` : monthName(other)
+  const hold = useHoldForMonth(shown), r = comparison(store, start, { kind: 'month', month: other }, choice.person, choice.categoryID), name = r.upTo ? `${r.upTo === 1 ? 1 : `1 to ${r.upTo}`} ${monthName(other)}` : monthName(other)
   const text = !r.months ? `No expenses in ${monthName(other)}` : r.more ? `${money(Math.abs(r.more))} ${r.more > 0 ? 'more' : 'less'} than ${name}` : `The same as ${name}`
   return <Card title={title} {...hold}>
     <MonthDropdown choice={choice} class="row small m" style={{ gap: 7, minHeight: 32, marginTop: -8, alignSelf: 'flex-start' }} label={isOpen => <>{text}<Chevron open={isOpen} /></>} />

@@ -45,7 +45,7 @@ await step(p, 'the phone says nothing is visible', async () => {
   const high = () => p.run("document.getElementById('app').getBoundingClientRect().height")
   await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `{const real=Object.getOwnPropertyDescriptor(VisualViewport.prototype,'height').get;window.seen=0;Object.defineProperty(VisualViewport.prototype,'height',{get(){return window.seen??real.call(this)}})}` })
   await p.reload(); await p.wait(700); ok('not a black screen', await high() === 852, await high())
-  await p.run('window.seen=500'); await p.tap('Food', 800); await p.run("document.querySelector('input').focus();visualViewport.dispatchEvent(new Event('resize'))"); await p.wait(300); ok('still makes room for the keyboard', await high() === 500, await high())
+  await p.run('window.seen=500'); await p.tap('Food', 800); await p.run("document.querySelector('input').focus();visualViewport.dispatchEvent(new Event('resize'))"); await p.wait(300); ok('the page stays as high as it is, and the note is above the keyboard', await high() === 852 && await p.run('document.activeElement.getBoundingClientRect().bottom') <= 500, await high())
   await p.run("document.activeElement.blur()"); await p.wait(600); ok('full again after it', await high() === 852, await high())
 })
 console.log('R problems:', p.problems.join('\n')); await p.close(); process.exit()

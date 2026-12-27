@@ -128,3 +128,23 @@ test('three phones doing anything at any time end up the same', async () => {
     await equal(...all).catch(e => { e.message = `seed ${seed}: ${e.message}`; throw e })
   }
 })
+
+test('a new phone that changed something before signing in leaves the names of the others alone', async () => {
+  for (const first of ['budget', 'order', 'category'] as const) {
+    const cloud = new MemoryCloud(), a = await phone(cloud), s = a.store
+    s.saveItem('people', { ...s.item('people', 'wife')!, name: 'Priya' }); s.saveItem('categories', { ...cat(s, 'Food'), name: 'Eating out' }); s.removeItem('categories', cat(s, 'Fun')); s.removeItem('people', s.item('people', 'home')!); await a.sync(); await tick()
+    const b = await phone(cloud)
+    if (first === 'budget') b.store.saveBudget({ id: newID(), paise: 100_000, period: 1 })
+    if (first === 'order') b.store.arrange('me', [...b.store.categoriesFor('me')].reverse())
+    if (first === 'category') b.store.saveItem('categories', { id: newID(), name: 'Gym', icon: 'bag', archived: false, people: [] })
+    await b.sync(); await a.sync(); await b.sync(); await equal(a, b)
+    for (const p of [a, b]) { assert.equal(p.store.name('people', 'wife'), 'Priya', first); assert(!cat(p.store, 'Fun') && !cat(p.store, 'Food') && cat(p.store, 'Eating out'), first); assert(!p.store.active('people').some(p => p.id === 'home'), first) }
+    if (first === 'category') assert(cat(a.store, 'Gym'))
+  }
+})
+test('a hidden category that is added again on another phone is shown again', async () => {
+  const cloud = new MemoryCloud(), a = await phone(cloud), gym = { id: newID(), name: 'Gym', icon: 'bag', archived: false, people: [] }
+  a.store.saveItem('categories', gym); a.store.save(spend(a.store, 1, { categoryID: gym.id })); a.store.removeItem('categories', gym); await a.sync(); await tick()
+  const b = await phone(cloud), again = { ...gym, id: newID() }; b.store.saveItem('categories', again); b.store.save(spend(b.store, 2, { categoryID: again.id })); await b.sync(); await a.sync(); await b.sync(); await equal(a, b)
+  for (const p of [a, b]) { const all = p.store.data.categories.filter(c => c.name === 'Gym'); assert.equal(all.length, 1); assert(!all[0]!.archived); assert.equal(p.store.spentOn({ categoryID: all[0]!.id }), 300) }
+})

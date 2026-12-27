@@ -2,6 +2,84 @@
 
 What was checked for a new feature, and every problem that was found. Newest first.
 
+## Typing a note, and staying with one person (26 December 2026)
+
+Nothing that stores, counts or copies expenses was changed. `tests/screens/keyboard.ts` looks at every frame, with four sizes of keyboard; `tests/screens/stays.ts` does everything as Home, Wife, Me and All.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | Tapping the note made the whole page about half as high at once, before the keyboard was there: a black flash, and then everything had moved | The page keeps its size. The keyboard slides over the keypad, and the note goes up only by what is missing |
+| 2 | The same flash in every pop-up with a text field | The pop-up goes on behind the keyboard, and only Save glides up |
+| 3 | Leaving Kosh for a moment, as for paying in another app, went back to Me | The person stays, also after closing Kosh |
+| 4 | Choosing someone on the add page and tapping Done went back to the person from before | The app stays with the person you chose |
+| 5 | Tapping an open tab twice went back to Me | It only clears the filters |
+| 6 | "Can I buy it?" for All chose whoever had the most room | The person Home shows, when they have that category |
+| 7 | The tick beside the note came and went without any movement, and searching for an icon jumped to the top | Both move |
+
+Known limit: tried with an imitated iPhone keyboard, not on a real iPhone.
+
+## An empty screen while opening (26 December 2026)
+
+Seen on an iPhone: now and then 5 or 6 seconds of nothing. `tests/screens/opening.ts` opens the finished build with slow, broken and no internet, with files missing, and during an update.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | When the phone had cleaned up the stored files of the app, every opening after that waited for the internet, because nothing put them back | The page is part of what the phone keeps in another place, and missing files are put back in the background |
+| 2 | With a file missing and a newer version online, the screen stayed empty until the next opening | It fetches the new version and goes on by itself |
+| 3 | A new version started the app again while you were leaving it. An iPhone stops everything then, so you could come back to an empty screen. Suspected, it cannot be tried without an iPhone | Only when you come back after 5 minutes or more, or at the next opening |
+| 4 | The database not answering the first time meant an empty screen for good | Asked again after 1.2 seconds |
+| 5 | Nothing was drawn until everything was ready | After a quarter of a second there is a small picture, and after 5 seconds a sentence |
+
+| 6 | The waiting picture lay under the empty page of the app as soon as the styles had loaded | On top now, tested by what is really at that place |
+| 7 | When the storage never answered, it waited for good | Starts again by itself once, and after 9 seconds there is an "Open again" button |
+| 8 | A part of the app or its styles missing, without internet or with another version online | It only starts complete, and tries again by itself |
+
+The activity log in Settings now says how long each opening took, and which part of it.
+
+## Looking for what nobody reported yet (26 December 2026)
+
+Three separate reviews of the code, and every number of Overview and Analysis against a recount that shares nothing with the app (`tests/analysis.test.ts`: 3,120 comparisons and 400 times Overview, on days such as the 31st, 29 February and New Year; `tests/screens/analysis.ts`: what is really on the screen).
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | No wrong number was found in Overview or Analysis | |
+| 2 | Analysis said "Both counted from day 1 to 1" on the first, and "average of 0 months" for someone who just started | Said in normal words |
+| 3 | A budget for its own dates: a day still to come became today | It stays the day that was tapped |
+| 4 | With only one person, Home did not show the budget for all spending | It does |
+| 5 | A category deleted while History showed it left "Unknown" and ₹0 | History shows everything again |
+| 6 | Changing a budget or an order on a new phone before signing in brought old names back on every phone | What came with the app and was never touched no longer counts as a change |
+| 7 | When the phone stopped answering while saving, the expense was on the screen but never stored, without a word | Tried again after 6 seconds, and then it says "Not saved" |
+| 8 | A copy online that was due while the app was away waited until the next change | It is made when you come back |
+| 9 | A hidden category added again on another phone stayed hidden | It is shown again |
+
+## Every movement, also halfway (26 December 2026)
+
+`tests/screens/smooth.ts` watches everything that moves frame by frame, in 42 situations, most of them interrupted halfway by a quick finger. It reports jumps, what vanishes while it can still be seen, and what is not moved with `transform` and `opacity`. The first run found about 20 situations with a problem.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | A pop-up, menu, question or the add page that was closed while it still opened jumped to fully open first, up to 680 px in one frame | It leaves from where it is |
+| 2 | The add page opened again while it closed: it blinked | It grows again from where it is |
+| 3 | Back in Settings while a page still came in: it jumped 257 px | It turns around |
+| 4 | Swiping back from the left edge in Settings moved nothing until the finger was gone | Both pages come along with the finger |
+| 5 | Pulling the add page down moved nothing until the finger was gone | It comes along, and goes back when it is not pulled far |
+| 6 | The white shape behind a choice jumped when another one was tapped quickly | It goes on from where it is |
+| 7 | The saved message changed its width and height on the way, which an iPhone has to lay out again each time | Only its shape is scaled |
+| 8 | Another tab, month or filter blinked to black first | It starts lighter |
+| 9 | Found while testing: a white box behind the saved message, and the Settings menu took no taps for 0.4 s after going back | Fixed, both have a test |
+
+Still with a changing height, on purpose: a card that gets longer or shorter, because what is below has to make room, and bars of a chart. Not measured on a real iPhone.
+
+## Swiping to the next person (26 December 2026)
+
+Swipe up or down on the name at the top right. `tests/screens/people.ts` checks it on every page, on the add page and in a pop-up.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | Found while testing, and older than this: after the add page was open, the next page sometimes took no taps at all (9 in 198 checks in Chrome). `inert` on the page behind stayed on for what had moved in there | `inert` is not used there any more. 0 in 240 checks |
+| 2 | Swiping down on the name could have closed the add page or pulled a pop-up down | The name keeps the gesture for itself |
+| 3 | Halfway a swipe the button was empty | The next person comes in under the finger |
+
 ## Closing without lag (26 December 2026)
 
 Measured frame by frame, also with a slowed down processor, and in Apple's engine. `tests/screens/closing.ts` checks it: the version before failed 8 of the first 14 checks.

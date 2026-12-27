@@ -1,7 +1,7 @@
 import { follow } from '../core/filter.ts'
 import { sameDay } from '../core/dates.ts'
-import { closeLayer, closePanel, demo, entry, filter, firstPerson, iPhone, layers, panel, question, root, settings, space, store } from './app.ts'
-import { follow as glideAlong } from './flow.ts'
+import { closeLayer, closePanel, covered, demo, entry, filter, iPhone, layers, panel, question, root, settings, space, store } from './app.ts'
+import { glide } from './flow.ts'
 import { safeTop } from './overlays.tsx'
 import { isDark } from './theme.ts'
 
@@ -28,21 +28,29 @@ export function startPhone() {
     page.classList.toggle('desk', desk); page.classList.toggle('short', desk && innerHeight < need)
     page.style.setProperty('--zoom', String(Math.min(1, innerHeight / need)))
     safeTop.value = desk ? 59 : probe.offsetHeight
-    // The keyboard of a phone covers the page instead of making it smaller, so the page ends above it.
+    // The keyboard of a phone slides over the page. The page stays as it is, so nothing blinks: only what has to be seen while typing
+    // moves up, by as much as is needed. Where the page is taller, it can scroll further.
     // Only while something is being typed: after Google's page, an iPhone can say that nothing of the app is visible, and it would shrink to nothing.
-    const app = root(), typing = typingIn(), put = (top: string, height: string) => {
-      if (app.style.top === top && app.style.height === height) return
-      Object.assign(app.style, { top, height, bottom: height && 'auto' }); page.classList.toggle('keys', !!height)
-      if (height) { app.style.setProperty('--bottom', '0px'); requestAnimationFrame(() => (document.activeElement as HTMLElement | null)?.scrollIntoView?.({ block: 'center' })) } else app.style.removeProperty('--bottom')
-      glideAlong(app.querySelector<HTMLElement>('[data-low]'))
+    const app = root(), typing = typingIn(), put = (top: number, height: number) => {
+      const move = top ? `${top}px` : ''
+      if (app.style.top === move && covered.value === height) return
+      glide(() => {
+        Object.assign(app.style, { top: move, bottom: top ? `${-top}px` : '' }); page.classList.toggle('keys', !!height)
+        app.style.setProperty('--keyboard', `${height}px`); covered.value = height
+      })
+      // Something further down a long page comes into sight.
+      if (height) requestAnimationFrame(() => {
+        const at = document.activeElement, list = at?.closest('.scroll'), box = at?.getBoundingClientRect()
+        if (list && box && (box.top < top + safeTop.value + 60 || box.bottom > top + full - height - 8)) at!.scrollIntoView({ block: 'center' })
+      })
     }
-    if (desk || !view || !typing) { put('', ''); full = app.offsetHeight; if (full !== whole) seen = 0; return }
+    if (desk || !view || !typing) { put(0, 0); full = app.offsetHeight; if (full !== whole) seen = 0; return }
     if (scrollY) scrollTo(0, 0)
     // Exactly the part of the screen that can be seen: an iPhone also moves it down, not only makes it smaller.
-    if (view.height < full - 80 && view.height > full * .3 && view.scale < 1.05) { if (Math.abs(seen - view.height) > 1) { seen = Math.round(view.height); whole = full; try { localStorage.setItem('keyboard', `${seen} ${full}`) } catch { /* Next time again. */ } } put(`${Math.round(view.offsetTop)}px`, `${Math.round(view.height)}px`) }
+    if (view.height < full - 80 && view.height > full * .3 && view.scale < 1.05) { if (Math.abs(seen - view.height) > 1) { seen = Math.round(view.height); whole = full; try { localStorage.setItem('keyboard', `${seen} ${full}`) } catch { /* Next time again. */ } } put(Math.round(view.offsetTop), full - Math.round(view.height)) }
     // Until an iPhone says how high its keyboard is: as high as last time, or a bit more than the highest one. So the page is in place before the keyboard is.
-    else if (iPhone) put('0px', `${seen || Math.round(full * .53)}px`)
-    else put('', '')
+    else if (iPhone) put(0, full - (seen || Math.round(full * .54)))
+    else put(0, 0)
   }
   fit()
   // An iPhone does not always tell when the size is right again.
@@ -83,7 +91,7 @@ export function startPhone() {
   /** After midnight, everything moves on to the new day. */
   const checkDay = () => { const now = Date.now(); if (sameDay(now, day)) return; filter.value = follow(filter.value, day, now); day = now; store.refresh() }
   setInterval(checkDay, 20_000)
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { void store.backUp(); firstPerson() } else checkDay() })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { void store.backUp() } else checkDay() })
   // Another window of the app shows a change at once.
   const others = new BroadcastChannel(space)
   store.changed = () => others.postMessage('changed')
@@ -96,18 +104,19 @@ export function startPhone() {
   if (demo !== null) document.title = 'Kosh Management (demo)'
 }
 
-/** Looks for a new version when the app opens and when you come back to it. It is fetched in the background, and
-    takes over when you leave the app, never while you are doing something. Your expenses are not part of it. */
+/** How long you have to be away before a new version takes over when you come back, in milliseconds. */
+const away = 5 * 60_000
+/** Looks for a new version when the app opens and when you come back to it. It is fetched in the background, and shows the next time
+    the app opens, or when you come back after a while and nothing is open. Never while the app goes away: an iPhone stops
+    everything then, also halfway, and you would come back to an empty screen. Your expenses are not part of it. */
 async function keepNew() {
   const worker = navigator.serviceWorker, had = !!worker.controller, app = await worker.register('./sw.js')
-  let asked = Date.now(), ready = false
-  const change = async () => {
-    if (!ready || !document.hidden || entry.value || layers.value.length || question.value) return
-    await store.settled(); await store.backUp()
-    if (document.hidden) { store.log('update', 'A new version of the app'); location.reload() }
-  }
-  worker.addEventListener('controllerchange', () => { ready = had; void change() })
+  let asked = Date.now(), ready = false, left = 0
+  worker.addEventListener('controllerchange', () => { ready = had })
+  setTimeout(() => { void worker.ready.then(w => w.active?.postMessage('check')) }, 3_000)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) void change(); else if (Date.now() - asked > 60_000) { asked = Date.now(); app.update().catch(() => { /* No internet. */ }) }
+    if (document.hidden) { left = Date.now(); return }
+    if (ready && Date.now() - left > away && !entry.value && !layers.value.length && !question.value) { store.log('update', 'A new version of the app'); void store.settled().then(() => location.reload()); return }
+    if (Date.now() - asked > 60_000) { asked = Date.now(); app.update().catch(() => { /* No internet. */ }) }
   })
 }

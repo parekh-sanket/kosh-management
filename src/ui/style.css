@@ -17,7 +17,7 @@
   /* The same bar at the bottom, where the page glows through more. */
   --low: light-dark(rgb(228 229 232 / .6), rgb(44 44 47 / .62));
   --card: 26px; --tile: 20px;
-  --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px);
+  --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px); --keyboard: 0px;
   /* Set by motion.ts: how long things take, and the springs they move with. */
   --pace: 1; --span: 1.6; --smooth: ease-out; --snappy: ease-out; --lively: ease-out; --springy: ease-out;
   --quick: calc(.18s * var(--span)) var(--snappy);
@@ -123,17 +123,20 @@ svg { display: block; flex: none; }
 @keyframes grow { from { transform: scale(.6); opacity: 0; } }
 @keyframes pop { from { transform: scale(1.12); opacity: 0; } }
 @keyframes draw { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px 0 -20px 0); } }
-@keyframes fromright { from { transform: translateX(100%); } }
-@keyframes fromleft { from { transform: translateX(-100%); } }
-@keyframes toright { to { transform: translateX(100%); } }
-@keyframes toleft { to { transform: translateX(-100%); } }
 @keyframes bubble { from { transform: scale(.8); opacity: 0; } }
 .roll { display: inline-block; animation: roll calc(.36s * var(--span)) var(--snappy); }
 /* The unseen switch that makes an iPhone tick */
 .tap, .tap > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; touch-action: manipulation; }
 .tap > input { -webkit-appearance: auto; appearance: auto; }
-/* Above the keyboard there is only room for what you type in. */
-.keys .tabbar, .keys .under-tabs, .keys :has(> .under-tabs) > .blur { visibility: hidden; }
+/* The keyboard slides over the page, which stays as it is. Pop-ups end above it, and a long page can scroll further. */
+.keys .sheet { --bottom: var(--keyboard); }
+.keys .under-tabs { height: calc(var(--keyboard) + 12px) !important; } .keys :has(> .under-tabs) { pointer-events: none; }
+.keys .ask { top: calc((100% - var(--keyboard)) / 2); }
+/* The tick beside a note, only while typing. */
+.finish { width: 44px; height: 44px; flex: none; transition: width var(--quick), margin var(--quick), opacity var(--quick), scale var(--quick), visibility var(--quick); }
+.finish:not(.on-now) { width: 0; margin-left: -10px; opacity: 0; scale: .6; visibility: hidden; }
+/* The keypad steps back while the keyboard lies over it. */
+.beneath { transition: opacity calc(.2s * var(--pace)); } .keys .beneath { opacity: 0; pointer-events: none; }
 /* Digits while you type: three others pass by, then the right one stops. */
 @keyframes turn { from { transform: translateY(300%); } }
 .wheel { display: inline-block; overflow: hidden; overflow: clip; overflow-clip-margin: 0; margin: 0 -.06em; padding: 0 .06em; vertical-align: bottom; -webkit-mask-image: linear-gradient(transparent, #000 16% 84%, transparent); mask-image: linear-gradient(transparent, #000 16% 84%, transparent); }
@@ -171,8 +174,11 @@ svg { display: block; flex: none; }
 .place.lifted .press:active { transform: none; opacity: 1; }
 
 /* What was saved, growing out of the camera area */
-.island { position: absolute; left: 50%; z-index: 80; translate: -50% 0; width: 125px; height: 37px; border-radius: 19px; background: #000; color: #fff; color-scheme: dark; overflow: hidden; opacity: 0; pointer-events: none; touch-action: none; transition: width calc(.26s * var(--pace)) cubic-bezier(.4, 0, .6, 1), height calc(.26s * var(--pace)) cubic-bezier(.4, 0, .6, 1), border-radius calc(.26s * var(--pace)), opacity calc(.1s * var(--pace)) calc(.17s * var(--pace)); box-shadow: inset 0 0 0 1px transparent; }
-.island.on { width: min(361px, calc(100% - 24px)); border-radius: 34px; opacity: 1; pointer-events: auto; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2), 0 8px 18px rgb(0 0 0 / .25); transition: width calc(.42s * var(--span)) var(--lively), height calc(.42s * var(--span)) var(--lively), border-radius calc(.3s * var(--pace)), opacity .06s; }
+.island { position: absolute; left: 50%; z-index: 80; translate: -50% 0; width: min(361px, calc(100% - 24px)); color: #fff; color-scheme: dark; pointer-events: none; touch-action: none; }
+.island.on { pointer-events: auto; background: none; color: #fff; }
+/* Only its black shape grows and shrinks, as a picture, so nothing has to be laid out again on the way. */
+.island::before { content: ''; position: absolute; inset: 0; border-radius: 34px; background: #000; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2), 0 8px 18px rgb(0 0 0 / .25); transform-origin: 50% 0; transform: scale(.346, .37); opacity: 0; transition: transform calc(.26s * var(--pace)) cubic-bezier(.4, 0, .6, 1), opacity calc(.1s * var(--pace)) calc(.16s * var(--pace)); }
+.island.on::before { transform: none; opacity: 1; transition: transform calc(.42s * var(--span)) var(--lively), opacity calc(.09s * var(--pace)); }
 /* Its words go before it gets small, and come once there is room. */
 .island > .row { opacity: 0; transition: opacity calc(.08s * var(--pace)); } .island.on > .row { opacity: 1; transition: opacity calc(.18s * var(--pace)) calc(.06s * var(--pace)); }
 .two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }

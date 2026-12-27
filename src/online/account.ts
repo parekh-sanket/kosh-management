@@ -1,4 +1,5 @@
 import { effect, signal } from '@preact/signals'
+import { within } from '../core/disk.ts'
 import { freshLists } from '../core/model.ts'
 import { newState, sync, waiting, type Cloud, type SyncState } from '../core/sync.ts'
 import { demo, filter, firstPerson, prefs, space, store, tell, question } from '../ui/app.ts'
@@ -35,7 +36,7 @@ const open = () => place ??= new Promise<IDBDatabase>((ok, no) => {
   r.onerror = () => { place = undefined; no(r.error) }
 })
 /** Once more with a new connection when the phone had closed it while the app was away. */
-const twice = async <T>(work: (db: IDBDatabase) => Promise<T>) => { try { return await work(await open()) } catch { place = undefined; return work(await open()) } }
+const twice = async <T>(work: (db: IDBDatabase) => Promise<T>) => { const go = () => within(6_000, open().then(work)); try { return await go() } catch { place = undefined; return go().catch(e => { place = undefined; throw e }) } }
 const readState = () => twice(db => new Promise<SyncState | undefined>((ok, no) => { const r = db.transaction('state').objectStore('state').get('now'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) }))
 const writeState = (s: SyncState) => twice(db => new Promise<void>((ok, no) => { const tx = db.transaction('state', 'readwrite'); tx.objectStore('state').put(s, 'now'); tx.oncomplete = () => ok(); tx.onabort = () => no(tx.error) }))
 
@@ -146,7 +147,9 @@ export async function signOut() {
 // MARK: Copying
 
 let running: Promise<void> | undefined, again = false, timer: ReturnType<typeof setTimeout> | undefined, misses = 0
-function later(ms: number) { clearTimeout(timer); timer = setTimeout(() => { if (!document.hidden) void syncNow() }, ms) }
+/** A copy that was due while the app was away. */
+let skipped = false
+function later(ms: number) { clearTimeout(timer); timer = setTimeout(() => { if (document.hidden) skipped = true; else void syncNow() }, ms) }
 
 /** Copies what changed, both ways. Only one at a time, also when the app is open twice. */
 export function syncNow(): Promise<void> {
@@ -199,7 +202,7 @@ export function startAccount() {
   addEventListener('storage', follow); addEventListener('pageshow', follow)
   addEventListener('online', () => { misses = 0; void syncNow() })
   addEventListener('offline', () => { if (account.value !== undefined) status.value = 'offline' })
-  document.addEventListener('visibilitychange', () => { follow(); if (document.hidden || Date.now() - lastDone.value > 30_000) void syncNow() })
+  document.addEventListener('visibilitychange', () => { follow(); if (document.hidden || skipped || Date.now() - lastDone.value > 30_000) { skipped = false; void syncNow() } })
   try { if (sessionStorage.getItem(signed)) { sessionStorage.removeItem(signed); welcome() } } catch { /* Only the message is missing then. */ }
   const found = answer()
   if (found) { void comeBack(found); return }

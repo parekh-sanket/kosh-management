@@ -16,8 +16,19 @@
   <link rel="icon" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./kosh-icon-180.png">
   <link rel="apple-touch-startup-image" href="./start.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)">
+  <style>
+    /* Shown only when opening takes longer than a moment, so the screen is never just empty. The app takes it away. */
+    #wait { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; color: #8d8f98; font: 15px -apple-system, system-ui, sans-serif; opacity: 0; animation: wait .3s .25s forwards; }
+    #wait i { width: 74px; height: 74px; border-radius: 50%; border: 1px solid rgb(140 143 152 / .5); background: linear-gradient(transparent 52%, rgb(140 143 152 / .45) 52%); animation: breathe 1.6s ease-in-out infinite alternate; }
+    #wait span { opacity: 0; animation: wait .4s 5s forwards; text-align: center; padding: 0 40px; line-height: 1.4; }
+    #wait a { visibility: hidden; padding: 13px 24px; border-radius: 99px; background: rgb(140 143 152 / .22); color: #fff; text-decoration: none; animation: again 0s 9s forwards; }
+    @keyframes again { to { visibility: visible; } }
+    @keyframes wait { to { opacity: 1; } }
+    @keyframes breathe { from { transform: scale(.94); } }
+  </style>
 </head>
 <body>
+  <div id="wait" role="status"><i></i><span>Opening Kosh. Your expenses are safe on this phone.</span><a href="./">Open again</a></div>
   <div id="app"></div>
   <script type="module" src="./src/main.tsx"></script>
 </body>

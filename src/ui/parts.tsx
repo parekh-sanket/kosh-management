@@ -149,12 +149,14 @@ export function useSlider(row: RefObject<HTMLDivElement | null>, chosen: unknown
     const box = row.current, back = box?.querySelector<HTMLElement>(':scope > .slider'), on = box?.querySelector<HTMLElement>(':scope > [aria-pressed=true]')
     if (!box || !back || !on) return
     const items = [...box.querySelectorAll<HTMLElement>(':scope > button')], places = items.map(i => i.offsetLeft), old = last.current, x = on.offsetLeft, width = on.offsetWidth
+    // Where it is by now, when it is still on its way from the choice before.
+    const from = getComputedStyle(back).transform, moved = items.map(i => new DOMMatrix(getComputedStyle(i).transform).e), wide = new DOMMatrix(from).a * (old?.width ?? width)
     back.style.transform = `translateX(${x}px)`; back.style.transformOrigin = '0 0'; back.style.width = `${width}px`
     const ease = moves(180, .15)
     if (old && old.x !== x) {
       // Place and width in one movement, so they can never come apart.
-      back.animate([{ transform: `translateX(${old.x}px) scaleX(${old.width / width})` }, { transform: `translateX(${x}px) scaleX(1)` }], ease)
-      items.forEach((item, i) => { const by = (old.places[i] ?? places[i]!) - places[i]!; if (by && item !== on) item.animate([{ transform: `translateX(${by}px)` }, { transform: 'none' }], ease) })
+      back.animate([{ transform: `translateX(${new DOMMatrix(from).e}px) scaleX(${wide / width})` }, { transform: `translateX(${x}px) scaleX(1)` }], ease)
+      items.forEach((item, i) => { const by = (old.places[i] ?? places[i]!) + moved[i]! - places[i]!; if (by && item !== on) item.animate([{ transform: `translateX(${by}px)` }, { transform: 'none' }], ease) })
     }
     last.current = { x, width, places }
   })
@@ -233,7 +235,7 @@ export function InputField({ sign, prompt, value, onType, height = 52, search, d
     <input ref={field} class="grow" style={{ height: '100%', fontSize: 16 }} type="text" maxlength={1000} inputmode={search ? 'search' : 'text'} enterkeyhint={search ? 'search' : 'done'} aria-label={label ?? prompt} placeholder={prompt} value={value} autocomplete="off" {...(search ? plain : {})}
       onInput={e => onType(typed(e))} onKeyDown={enter(() => {})} onFocus={() => { typing.value = true }} onBlur={() => { typing.value = false }} />
     {value && <Button label="Clear" class="circle" style={{ width: 44, height: 44, flex: 'none' }} onPointerDown={(e: Event) => e.preventDefault()} onClick={() => onType('')}><span class="circle" style={{ width: 18, height: 18, background: 'var(--muted)', color: 'var(--background)' }}><Sign name="close" size={9} weight={2} /></span></Button>}
-    {done && typing.value && <Button label="Finish note" class="circle" style={{ width: 44, height: 44, flex: 'none' }} onClick={() => field.current!.blur()}><span class="circle on" style={{ width: 36, height: 36 }}><Tick size={16} /></span></Button>}
+    {done && <Button label="Finish note" class={cx('circle finish', typing.value && 'on-now')} tabIndex={typing.value ? 0 : -1} onClick={() => field.current!.blur()}><span class="circle on" style={{ width: 36, height: 36 }}><Tick size={16} /></span></Button>}
   </div>
 }
 export function NameField({ value, onType, focus, onDone }: { value: string; onType: (v: string) => void; focus?: boolean; onDone?: () => void }) {
@@ -291,7 +293,7 @@ export const SheetBar = ({ title, back, close }: { title: string; back?: (() => 
     <span class="title b one grow">{title}</span>
     <IconButton name="Close" sign="close" onClick={close} />
   </div>
-export const BottomBar = ({ children }: { children: ComponentChildren }) => <div style={{ padding: `6px 16px calc(max(var(--bottom), 14px) + 6px)` }}>{children}</div>
+export const BottomBar = ({ children }: { children: ComponentChildren }) => <div data-low style={{ padding: `6px 16px calc(max(var(--bottom), 14px) + 6px)` }}>{children}</div>
 
 /** A page to add or change one thing: its title on top, Save under the thumb, and everything between scrolls. */
 export const EditorPage = ({ title, hex, ready, close, save, children }: { title: string; hex: number; ready: boolean; close: () => void; save: () => void; children: ComponentChildren }) => <>

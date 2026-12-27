@@ -19,7 +19,7 @@ const taps = async () => {
   await step(p, 'settings twice', async () => { await p.tap('Settings', 800); const look = await now(p, 'a.settings.appearance.value'); await double(p, 'Appearance', 330); ok('a row twice changes nothing', await now(p, 'a.settings.appearance.value') === look); await now(p, `(a.settings.appearance.value='${look}',0)`); await home(p) })
   await step(p, 'tab twice', async () => {
     await now(p, '(a.show(a.store.active("people")[1].id),0)'); await p.wait(300); const who = await now(p, 'a.person.value'); await double(p, 'History', 120); ok('another tab twice keeps the person', await now(p, 'a.person.value') === who)
-    await double(p, 'History', 120); ok('the open tab twice still goes back to the first', await now(p, 'a.person.value') === null || await now(p, 'a.person.value===undefined')); await home(p)
+    await double(p, 'History', 120); ok('the open tab twice keeps the person', await now(p, 'a.person.value') !== null && !await now(p, 'a.person.value===undefined')); await home(p)
   })
 }
 const fingers = async () => {

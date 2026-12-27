@@ -26,7 +26,7 @@ export function Analysis({ person: firstPerson, categoryID: firstCategory, month
   const open = (when: 'day' | 'month', from: number, text = '') => showExpenses(newFilter({ when, from, ...q, text, wholeNote: !!text }))
   const toTop = () => page.current?.scrollTo({ top: 0, behavior: 'smooth' })
   // "November", or "average of 3 months". With less history it says how many months there really are.
-  const other = against.kind === 'last' || against.kind === 'average' && r.months === 1 ? monthName(moved(-1)) : against.kind === 'average' ? `average of ${r.months} months` : monthName(against.month)
+  const other = against.kind === 'last' || against.kind === 'average' && r.months === 1 ? monthName(moved(-1)) : against.kind === 'average' ? r.months ? `average of ${r.months} months` : 'Average' : monthName(against.month)
   const names: [string, string] = [shortMonthName(month), r.months > 1 ? 'Average' : shortMonthName(otherMonth ?? moved(-1))]
   const look = (id: string): Look => { const c = store.category(id); return { name: c?.name ?? 'Unknown', ...(c ? { badge: { category: c } } : {}), color: colour(hexOf(c)) } }
   const someone = (id: string): Look => ({ name: store.name('people', id), badge: { person: store.item('people', id) }, color: colour(hexOfChoice(id)) })
@@ -61,7 +61,7 @@ export function Analysis({ person: firstPerson, categoryID: firstCategory, month
 function Verdict({ r, other, month, otherMonth, color, shown, compared, open }: { r: Comparison; other: string; month: number; otherMonth: number | undefined; color: string; shown: MonthChoice; compared: MonthChoice; open: () => void }) {
   const most = Math.max(r.now, r.before, 1), same = Math.abs(r.more) < 100, average = r.months > 1, hold = useHoldForMonth(shown), the = average ? 'the ' : ''
   const title = !r.months ? 'Nothing to compare with' : same ? `The same as ${the}${other}` : `${whole(Math.abs(rounded(r.now) - rounded(r.before)))} ${r.more > 0 ? 'more' : 'less'}`
-  const detail = !r.months ? 'You had no expenses saved in that month' : [same ? '' : `than ${the}${other}`, r.upTo ? `Both counted from day 1 to ${r.upTo}` : ''].filter(Boolean).join('. ')
+  const detail = !r.months ? otherMonth ? 'You had no expenses saved in that month' : `You had no expenses saved before ${monthName(month)}` : [same ? '' : `than ${the}${other}`, r.upTo === 1 ? 'Only the first day of both' : r.upTo ? `Both counted from day 1 to ${r.upTo}` : ''].filter(Boolean).join('. ')
   const glass = (title: string, paise: number, color: string) => <>
     {/* The fuller one is always full, so the difference is easy to see. */}
     <Pour h={138} level={paise / most * .94} color={color} pour="" ms={700} />

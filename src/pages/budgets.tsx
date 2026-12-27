@@ -8,7 +8,7 @@ import { budgetIdeas, budgetPace, budgetsFor, buying, clashing, monthsOf, overal
 import { amountIn, blockName, budgetRange, datesName, dayNumber, dayStart, endedAt, inForce, monthNumber, monthStart, nextChange, sameKind, stepAfter } from '../core/plan.ts'
 import { hexOf, newID, periodLimit, periods, periodTitle, type Budget, type Category, type Period } from '../core/model.ts'
 import { floorRupee, money, shortMoney, typedFrom, typedPaise, typedShown, typedSum, whole } from '../core/money.ts'
-import { add, boxOf, calm, confirm, panel, present, question, settings, show, showExpenses, store, who as shownPerson } from '../ui/app.ts'
+import { add, boxOf, calm, confirm, panel, present, question, settings, show, showExpenses, someone, store, who as shownPerson } from '../ui/app.ts'
 import { LimitChart } from '../charts/charts.tsx'
 import { DateDropdown, Dropdown, DropdownButton, menu, PanelTile, PersonPicker, pillStyle, PillWords } from '../ui/dropdown.tsx'
 import { farewell, Keypad } from '../ui/keypad.tsx'
@@ -189,9 +189,9 @@ function Past({ budget: b, paise, at, onPick }: { budget: Budget; paise: number;
 function BuyCheck({ person: first, close }: { person: string | undefined; close: () => void }) {
   const [person, setPerson] = useState(first), [categoryID, setCategory] = useState<string>(), [text, setText] = useState(''), pill = useRef<HTMLSpanElement>(null), paise = typedPaise(text)
   const categories = person ? store.categoriesFor(person) : store.active('categories'), category = categories.find(c => c.id === categoryID), result = buying(store, paise, category?.id, person)
-  // An expense always belongs to one person. For all, that is whoever has the most room.
+  // An expense always belongs to one person. For all, that is the one Home shows, or else whoever has the most room.
   const bought = (c: Category) => {
-    const owner = person ?? buying(store, paise, c.id, undefined).people[0]?.person.id ?? store.active('people').find(p => store.belongs(c, p.id))?.id ?? store.usable('people')
+    const owner = person ?? [someone()].find(id => store.belongs(c, id)) ?? buying(store, paise, c.id, undefined).people[0]?.person.id ?? store.active('people').find(p => store.belongs(c, p.id))?.id ?? store.usable('people')
     close(); add(c.id, owner, { paise })
   }
   /** With `finishing`, "Bought" was tapped without a category, so choosing one goes on to the amount page. */

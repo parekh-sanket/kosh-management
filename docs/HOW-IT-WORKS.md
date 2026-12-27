@@ -19,7 +19,7 @@
 - A change shows at once and is stored straight after. If storing fails, the app shows what is really there and says so.
 - There is a copy of everything for each of the last 7 days the app was used.
 - Amounts are whole numbers of paise, so nothing is lost to rounding.
-- A service worker, made by `vite.config.ts`, keeps the app itself on the phone, so it opens without internet. A new version is fetched in the background and takes over when you leave the app, never while you are adding something.
+- A service worker (`src/ui/sw.js`, completed by `vite.config.ts`) keeps the app itself on the phone, so opening never waits for the internet. Files the phone cleaned up are fetched again in the background. A new version is also fetched in the background, and shows at the next opening, or when you come back after 5 minutes or more with nothing open.
 
 ## The copy online
 
@@ -62,9 +62,16 @@ Did you find a security problem? Please do not put the details in a public issue
 | `node tests/screens/account.ts` | Signing in and syncing, against a pretend server |
 | `node tests/screens/return.ts` | Everything on the phone is lost, and comes back |
 | `node tests/screens/touch.ts`, `touch2.ts` | The keyboard over the page, holding, deleting, and typing amounts |
+| `node tests/screens/keyboard.ts` | The page stays as it is while the keyboard slides over it, frame by frame |
+| `node tests/screens/stays.ts` | The person you chose stays: after Done, after another app, after closing Kosh |
 | `node tests/screens/twice.ts` | Double taps, second fingers, and tapping while typing |
 | `node tests/screens/saving.ts` | What happens after Done, from every page |
 | `node tests/screens/closing.ts` | Closing in one piece, and opening something right after |
+| `node tests/screens/people.ts` | Swiping to the next person, on every page |
+| `node tests/screens/opening.ts` | Opening with slow or no internet, missing files and updates. Run `npm run build` first |
+| `node tests/screens/analysis.ts` | The numbers of Analysis on the screen, on three different days |
+| `node tests/screens/choices.ts` | Own dates, one person, and a category deleted while it is chosen |
+| `node tests/screens/smooth.ts` | Reports jumps and blinks, also when a movement is interrupted |
 | `node tests/screens/still.ts` | Reports what changes on the screen without any movement |
 | `node tests/screens/monkey.ts 7 50` | Random fingers for 50 seconds. The number is the seed: the same one starts the same way |
 

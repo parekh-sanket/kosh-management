@@ -60,7 +60,7 @@ export const shortest = (all: Budget[]) => all.reduce<Budget | undefined>((a, b)
 export function overallBudget(store: Store, person?: string, now = Date.now()) {
   // With only one person, a budget for that person and one for all are the same thing.
   const people = store.active('people'), alone = people.length === 1 ? people[0]!.id : undefined
-  return shortest(budgetsFor(store, undefined, now).filter(b => !b.categoryID && (b.person === person || !person && alone !== undefined && b.person === alone)))
+  return shortest(budgetsFor(store, undefined, now).filter(b => !b.categoryID && (b.person === person || alone !== undefined && [undefined, alone].includes(person) && [undefined, alone].includes(b.person))))
 }
 
 /** Whether a month was written down from (almost) its first day. */

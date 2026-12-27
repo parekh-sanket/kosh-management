@@ -124,12 +124,15 @@ async function take(store: Store, cloud: Cloud, state: SyncState, docs: Doc[], f
   const remove = (kind: ListKind, id: string) => { (lists as unknown as Record<string, unknown>)[kind] = (lists[kind] as { id: string }[]).filter(i => i.id !== id); delete times[kind]![id] }
 
   // The first time, Food here and Food online become one category. The same for people and ways to pay.
-  const now1 = new Map<string, string>(), swap = (id: string) => now1.get(id) ?? id
+  const now1 = new Map<string, string>(), revive: [ListKind, string][] = [], swap = (id: string) => now1.get(id) ?? id
   if (first && !clean) for (const kind of ['people', 'payments', 'categories'] as const) {
     const online = docs.filter(d => !d.gone && split(d.key).kind === kind).map(d => JSON.parse(d.data) as Choice), ids = new Set(online.map(i => i.id))
     for (const mine of lists[kind] as Choice[]) {
       const same = ids.has(mine.id) ? [] : online.filter(o => fold(o.name) === fold(mine.name)), twin = same.find(o => !o.archived) ?? same[0]
-      if (twin) { now1.set(mine.id, twin.id); remove(kind, mine.id) }
+      if (!twin) continue
+      // Added again on purpose here, and hidden online: it is shown again. One that only came with the app says nothing.
+      if (twin.archived && !mine.archived && (store.times[kind]?.[mine.id]?.[1] ?? 1) > 1) revive.push([kind, twin.id])
+      now1.set(mine.id, twin.id); remove(kind, mine.id)
     }
   }
   if (now1.size) {
@@ -148,6 +151,11 @@ async function take(store: Store, cloud: Cloud, state: SyncState, docs: Doc[], f
       back.add(id)
       if (kind === 'expenses') put.set(id, { ...JSON.parse(d.data) as Expense, made: d.made, changed: d.version }); else set(kind as ListKind, JSON.parse(d.data), d.made, d.version)
     }
+  }
+
+  for (const [kind, id] of revive) {
+    const item = (lists[kind] as Choice[]).find(i => i.id === id), [made, version] = times[kind]![id] ?? [now, 0]
+    if (item?.archived) set(kind, { ...item, archived: false }, made, Math.max(now, version + 1))
   }
 
   // Everything an expense, a budget or a category points at has to exist. If it does not, it comes back hidden.

@@ -14,7 +14,7 @@
 
 A message at the top lets you **Undo** or **Edit** it straight after.
 
-To add it for someone else, tap the name at the top right and choose the person.
+To add it for someone else, tap the name at the top right and choose the person. Or swipe up or down on the name to go to the next person or the one before. This works on every page. Kosh stays with that person until you choose someone else, also after Done and after closing the app.
 
 <br clear="right">
 

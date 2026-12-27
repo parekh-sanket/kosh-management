@@ -1,11 +1,11 @@
 import { useEnter } from './flow.ts'
 import type { ComponentChildren } from 'preact'
-import { useId, useRef, useState } from 'preact/hooks'
+import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { addDays, addMonths, dayOf, daysInMonth, firstWeekday, monthName, monthRange, monthYear, movedTo, MONTHS, sameDay, shortDayTitle, startOfDay, WEEKDAYS, weekdayOf, year, yearRange } from '../core/dates.ts'
 import { money, shortMoney } from '../core/money.ts'
 import type { Query } from '../core/model.ts'
 import { boxOf, calm, closePanel, panel, store, twice as gap } from './app.ts'
-import { useHold } from './motion.ts'
+import { moves, still, swallowTap, useHold } from './motion.ts'
 import { BadgeIcon, Button, ChoiceIcon, Chevron, cx, peopleOptions, Sign, StepButton, Tick, type Option } from './parts.tsx'
 
 // The app's one drop-down. `Dropdown` picks from a list, `DateDropdown` picks a day, `MonthDropdown` a month, and
@@ -56,13 +56,59 @@ export const PillWords = ({ title, open, active }: { title: string; open: boolea
   <><span class="small one" style={{ flex: '0 1 auto' }}>{title}</span>{active ? <Sign name="close" size={11} weight={2} /> : <Chevron open={open} />}</>
 export const pillStyle = (height: number, wide?: boolean) => ({ minHeight: height, gap: 6, padding: '0 15px', justifyContent: wide ? 'space-between' : 'center' })
 
+/** How far apart the choices lie on the wheel: as high as the button, so only one is seen. */
+const apart = 44
+/** Swiping up on it goes to the next choice, swiping down to the one before, and after the last comes the first. A tap still opens the list. */
+function Flick<T>({ options, value, onPick, children }: { options: Option<T>[]; value: T; onPick: (v: T) => void; children: ComponentChildren }) {
+  const box = useRef<HTMLSpanElement>(null), at = useRef({ id: -1, x: 0, y: 0, dy: 0, moved: false, since: 0 }), came = useRef<number>(undefined), last = useRef(value)
+  const words = () => box.current!.querySelector<HTMLElement>('.flick')!
+  // It is under the finger already, and goes the rest of the way from there.
+  useLayoutEffect(() => {
+    if (last.current === value) return
+    last.current = value
+    const from = came.current; came.current = undefined
+    if (from !== undefined && !still()) words().animate([{ transform: `translateY(${from}px)` }, { transform: 'none' }], moves(220, .15))
+  }, [value])
+  const along = (dy: number) => apart * Math.tanh(dy / 40), back = () => { const el = words(), { transform } = el.style; el.style.transform = ''; if (transform && !still()) el.animate([{ transform }, { transform: 'none' }], moves(200)) }
+  return <span ref={box} style={{ display: 'block', flex: 'none', touchAction: 'none' }} onTouchStart={e => e.stopPropagation()}
+    // What is around it, like the page that is pulled down to close it, gets none of this.
+    onPointerDown={e => { e.stopPropagation(); if (e.button || !e.isPrimary) return; at.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dy: 0, moved: false, since: performance.now() } }}
+    onPointerMove={e => {
+      const a = at.current
+      if (e.pointerId !== a.id) return
+      a.dy = e.clientY - a.y
+      if (!a.moved) { if (Math.abs(a.dy) < 8 || Math.abs(a.dy) < Math.abs(e.clientX - a.x)) return; a.moved = true; closePanel(); e.currentTarget.setPointerCapture(a.id) }
+      // Goes along with the finger, but never out of its button.
+      words().style.transform = `translateY(${along(a.dy)}px)`
+    }}
+    onPointerUp={e => {
+      e.stopPropagation()
+      const a = at.current
+      if (e.pointerId !== a.id) return
+      a.id = -1
+      if (!a.moved) return
+      swallowTap(); back()
+      a.dy = e.clientY - a.y
+      if (Math.abs(a.dy) < 20 && Math.abs(a.dy) / Math.max(performance.now() - a.since, 1) < .25 || Math.abs(a.dy) < 10) return
+      const way = a.dy < 0 ? 1 : -1, next = options[(options.findIndex(o => o.value === value) + way + options.length) % options.length]!
+      came.current = along(a.dy) + way * apart; onPick(next.value)
+      // Not taken, as when something is asked first: then nothing comes in later either.
+      setTimeout(() => { came.current = undefined }, 60)
+    }}
+    onPointerCancel={() => { at.current.id = -1; if (at.current.moved) back() }}>{children}</span>
+}
+
 /** The same pill at the top right of every page. */
 export function PersonPicker({ value, onPick, all, keeping, compact }: { value: string | undefined; onPick: (id: string | undefined) => void; all?: boolean; keeping?: string; compact?: boolean }) {
   const people = store.active('people', keeping)
   if (people.length < 2) return null
-  return <Dropdown options={peopleOptions(people, all)} value={value} onPick={onPick} reset={{ to: store.usable('people') }} name={`Person: ${value ? store.name('people', value) : 'All'}`}
-    class="frost pill" style={{ height: 44, gap: 8, padding: '0 15px 0 7px', flex: 'none' }}
-    label={(name, open) => <><ChoiceIcon choice={people.find(p => p.id === value)} size={30} />{!compact && <span class="b one" style={{ maxWidth: 110 }}>{name}</span>}<Chevron open={open} /></>} />
+  const options = peopleOptions(people, all), at = options.findIndex(o => o.value === value)
+  const inside = (id: string | undefined, name: string) => <><ChoiceIcon choice={people.find(p => p.id === id)} size={30} />{!compact && <span class="b one" style={{ maxWidth: 110 }}>{name}</span>}</>
+  // The one before lies above it and the next one below, out of sight until it is swiped.
+  const beside = (way: number) => { const o = options.at((at + way) % options.length)!; return <span class="row" aria-hidden="true" style={{ position: 'absolute', left: 0, top: way * apart, bottom: -way * apart, gap: 8, whiteSpace: 'nowrap' }}>{inside(o.value, o.title)}</span> }
+  return <Flick options={options} value={value} onPick={onPick}><Dropdown options={options} value={value} onPick={onPick} reset={{ to: store.usable('people') }} name={`Person: ${value ? store.name('people', value) : 'All'}`}
+    class="frost pill" style={{ height: 44, padding: '0 15px 0 7px', flex: 'none', overflow: 'hidden' }}
+    label={(name, open) => <span class="flick row" style={{ gap: 8, position: 'relative' }}>{beside(-1)}{inside(value, name)}{beside(1)}<Chevron open={open} /></span>} /></Flick>
 }
 
 // MARK: Days and months
@@ -84,7 +130,7 @@ function CalendarPicker({ date, person, onPick, after }: { date: number; person:
     <div class="row"><span class="b grow" style={{ paddingLeft: 8 }}>{monthYear(month)}</span>{step('left', 'Previous month', -1)}{step('right', 'Next month', 1, latest)}</div>
     <div ref={days}><MonthGrid month={month} week={42} cell={(at, day) => {
       const on = sameDay(at, date), today = sameDay(at, now), future = after === undefined ? at > now : at < after
-      return <Button key={day} disabled={future} aria-pressed={on} class="small b center" style={{ height: 42, borderRadius: 14, position: 'relative', color: on ? 'var(--background)' : future ? 'color-mix(in srgb, var(--muted) 45%, transparent)' : 'var(--ink)', background: on ? 'var(--ink)' : future ? 'none' : 'color-mix(in srgb, var(--ink) 5%, transparent)', boxShadow: today && !on ? 'inset 0 0 0 2px var(--ink)' : 'none' }} onClick={() => onPick(movedTo(date, at))}>
+      return <Button key={day} disabled={future} aria-pressed={on} class="small b center" style={{ height: 42, borderRadius: 14, position: 'relative', color: on ? 'var(--background)' : future ? 'color-mix(in srgb, var(--muted) 45%, transparent)' : 'var(--ink)', background: on ? 'var(--ink)' : future ? 'none' : 'color-mix(in srgb, var(--ink) 5%, transparent)', boxShadow: today && !on ? 'inset 0 0 0 2px var(--ink)' : 'none' }} onClick={() => onPick(after === undefined ? movedTo(date, at) : at)}>
         {day}{spent[day - 1]! > 0 && <span style={{ position: 'absolute', bottom: 5, left: '50%', marginLeft: -2, width: 4, height: 4, borderRadius: 2, background: 'currentColor' }} />}
       </Button>
     }} /></div>
