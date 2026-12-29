@@ -97,7 +97,7 @@ function Hero({ who, main, pace, spent, start, moment, picked, pick, pour }: { w
     <Button class="glass circle" style={{ width: 192, height: 192, overflow: 'hidden' }} onClick={tap}>
       <Pour h={192} level={level} over={!chosen && over} color={color} calm={5} pour={pour} ms={700} />
       <span class="col" style={{ position: 'relative', gap: 3, alignItems: 'center', whiteSpace: 'nowrap' }}>
-        {chosen ? <><span class="small m">{shortened(chosen.name, 18)}</span><Big text={money(chosen.paise)} /><span class="small m">{Math.round(chosen.paise / Math.max(all, 1) * 100)}% {first !== month.from ? `since ${dayMonth(first, true)}` : 'of spending'}</span>
+        {chosen ? <><span class="small m one" style={{ maxWidth: 156 }}>{shortened(chosen.name, 18)}</span><Big text={money(chosen.paise)} /><span class="small m">{Math.round(chosen.paise / Math.max(all, 1) * 100)}% {first !== month.from ? `since ${dayMonth(first, true)}` : 'of spending'}</span>
           {chosen.id !== 'rest' && <span class="caption b row" style={{ gap: 4 }}>Open<Sign name="right" size={10} weight={1.7} /></span>}</>
           : <><span class="small m">{!pace ? 'Spent' : over ? 'Over budget' : 'Left'}</span><Big text={money(pace ? Math.abs(pace.left) : spent)} red={over} />
             {main ? <><span class="small m">of {money(main.paise)}</span>{main.id === togetherID ? <span class="caption m">all budgets together</span> : main.period !== 1 && <span class="caption m">{lengthName(main)}</span>}</> : <span class="pill on small b" style={{ height: 32, padding: '0 14px', marginTop: 4 }}>Set a budget</span>}</>}
