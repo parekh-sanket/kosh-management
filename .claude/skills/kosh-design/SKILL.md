@@ -13,6 +13,7 @@ In the Kosh project the code is in `src/`. When this skill came as a ZIP, the sa
 |---|---|
 | Colours, sizes, glass, movement | This file, and `src/ui/style.css`, `src/ui/theme.ts`, `src/ui/motion.ts` |
 | Every shared component, and recipes for pages | [references/components.md](references/components.md) |
+| Every animation, when to use it, and making one | [references/motion.md](references/motion.md) |
 | The same look in another project | [references/another-project.md](references/another-project.md) |
 | Icons | The skill `kosh-icons`, or `src/ui/art.ts` when you do not have it |
 
@@ -115,10 +116,8 @@ Everything uses the springs from `src/ui/motion.ts`, the same as SwiftUI's. They
 | `--lively` | Things that change place |
 | `--springy` | Letting go of a button |
 
-In CSS, multiply times by `var(--span)` for springs and `var(--pace)` for fades, so the speed setting works. Numbers glide with `glide()`. Everything also has to work with reduced motion.
+In CSS, multiply times by `var(--span)` for springs and `var(--pace)` for fades, so the speed setting works. Numbers glide with `glide()`. Everything also has to work with reduced motion. Which movement to use for what is in [references/motion.md](references/motion.md).
 
 ## Before it is done
 
-1. `npm run dev`, then look at <http://127.0.0.1:5180/?demo> at 393 by 852 **and** 375 by 667, dark and light.
-2. Try long names, `₹0`, `₹12,34,567.50`, nothing at all, and a very long list.
-3. Tap everything. Did anything jump, get cut off or answer late?
+Look at it at 393 by 852 **and** 375 by 667, dark and light. Tap everything. Did anything jump, get cut off or answer late? In the Kosh project, go on with the list in the skill `kosh-test`, and run `npm run ready`.

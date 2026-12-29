@@ -1,8 +1,8 @@
 import { effect, useSignal } from '@preact/signals'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { hexOf, newID, shortened, type Expense, type NoteHint } from '../core/model.ts'
+import { brief, hexOf, newID, shortened, type Expense, type NoteHint } from '../core/model.ts'
 import { typedFrom, typedPaise, typedShown, typedSum } from '../core/money.ts'
-import { calm, confirm, covered, entry, panel, question, settings, store, person as chosen, type Entry } from '../ui/app.ts'
+import { calm, askDelete, boxOf, covered, entry, panel, question, settings, store, person as chosen, type Entry } from '../ui/app.ts'
 import { DateDropdown, Dropdown, Options, PersonPicker } from '../ui/dropdown.tsx'
 import { farewell, Keypad } from '../ui/keypad.tsx'
 import { moves, pause, place, still, swallowTap } from '../ui/motion.ts'
@@ -10,12 +10,12 @@ import { fly, into, land, setOff } from '../ui/flow.ts'
 import { sweep } from '../ui/sweep.ts'
 import { surface } from '../ui/theme.ts'
 import { Amount, Button, categoryOptions, CategoryIcon, Chevron, Glow, IconButton, InputField, keepTyping, Segments } from '../ui/parts.tsx'
-import { money } from '../core/money.ts'
+
 
 /** Opens the amount page out of the card that was tapped, and closes it back into the same place. The whole page gets smaller and
     fades, in one piece: only movement and fading, which a phone can always do smoothly. */
 export function EntryHost() {
-  const want = entry.value, [shown, setShown] = useState(want), box = useRef<HTMLDivElement>(null), tall = useRef(0), was = useRef<ReturnType<typeof place>>(undefined)
+  const want = entry.value, [shown, setShown] = useState(want), box = useRef<HTMLDivElement>(null), tall = useRef(0), was = useRef<ReturnType<typeof place>>(undefined), inside = useRef<HTMLDivElement>(null), wasInside = useRef<string>(undefined)
   const current = want ?? shown
   useLayoutEffect(() => {
     if (!current) return
@@ -30,21 +30,33 @@ export function EntryHost() {
     if (still()) { if (!want) gone(); return }
     const s = o ? Math.min(Math.max(o.width / W, .3), 1) : 1, small = o ? `translate(${o.x + (o.width - W * s) / 2}px, ${o.y + (o.height - tall.current * s) / 2}px) scale(${s})` : 'none'
     Object.assign(el.style, { transformOrigin: '0 0', borderRadius: '44px', ...(want ? {} : { height: `${tall.current}px`, bottom: 'auto' }) })
-    const linear = { fill: 'both' as const, easing: 'linear' }, all = want ? [
+    const linear = { fill: 'both' as const, easing: 'linear' }, inner = inside.current!, held = wasInside.current
+    wasInside.current = undefined
+    // Out of the message at the top: its lower edge goes down like a curtain, and the amount moves with it from where it was to its place.
+    // Two movements that are each other's opposite, so nothing is drawn again.
+    const curtain = want && o?.amount !== undefined && !half ? el.offsetHeight - o.y - o.height : 0, number = curtain ? el.querySelector('[data-amount]') : null, there = number && boxOf(number)
+    const lift = there ? there.y + there.height / 2 - o!.amount! : 0, down = { duration: pause(390), easing: 'cubic-bezier(.45, .05, .15, 1)', fill: 'both' as const }
+    const all = curtain ? [
+      el.animate([{ transform: `translateY(${-curtain}px)` }, { transform: 'none' }], down), inner.animate([{ transform: `translateY(${curtain - lift}px)` }, { transform: 'none' }], down),
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { ...linear, duration: pause(70) }),
+      // As large as it was there, so that it is one and the same amount.
+      ...(number ? [number.animate([{ transform: `scale(${Math.min(o!.size! / there!.height, 1)})` }, { transform: 'none' }], down)] : []),
+    ] : want ? [
       el.animate([{ transform: half?.transform ?? small }, { transform: 'none' }], moves(o || half ? 240 : 0)),
       el.animate([{ opacity: half?.opacity ?? 0 }, { opacity: 1 }], { ...linear, duration: pause(o ? 110 : 160) }),
     ] : [
       el.animate([{ transform: half?.transform ?? 'none' }, { transform: o ? small : half?.transform ?? 'none' }], { duration: pause(300), easing: 'cubic-bezier(.35, .1, .15, 1)', fill: 'both' }),
       el.animate([{ opacity: half?.opacity ?? 1 }, { opacity: half?.opacity ?? 1, offset: .15 }, { opacity: 0, offset: .65 }, { opacity: 0 }], { ...linear, duration: pause(300) }),
+      ...(held && held !== 'none' ? [inner.animate([{ transform: held }, { transform: 'none' }], { duration: pause(300), easing: 'cubic-bezier(.35, .1, .15, 1)', fill: 'both' })] : []),
     ]
     // By the clock as well, so a page that is closed can never stay.
     const end = setTimeout(want ? () => { el.style.borderRadius = '' } : gone, pause(want ? 400 : 320))
     // All of them: what is left of closing would hide the next page.
-    return () => { clearTimeout(end); was.current = place(el); for (const a of all) a.cancel(); Object.assign(el.style, { borderRadius: '', height: '', bottom: '' }) }
+    return () => { clearTimeout(end); was.current = place(el); wasInside.current = getComputedStyle(inner).transform; for (const a of all) a.cancel(); Object.assign(el.style, { borderRadius: '', height: '', bottom: '' }) }
   }, [want])
   if (!current) return null
   return <div ref={box} class="fill" style={{ zIndex: 10, isolation: 'isolate', background: 'var(--background)', overflow: 'hidden', pointerEvents: want ? 'auto' : 'none' }} role="dialog" aria-modal="true">
-    <EntryPage key={current.id} entry={current} />
+    <div ref={inside} class="fill"><EntryPage key={current.id} entry={current} /></div>
   </div>
 }
 
@@ -55,9 +67,10 @@ function EntryPage({ entry: e }: { entry: Entry }) {
   const typing = useSignal(false), field = useRef<HTMLInputElement>(null), chooser = useRef<HTMLSpanElement>(null), amount = useRef<HTMLSpanElement>(null), low = useRef<HTMLDivElement>(null), all = useRef<HTMLDivElement>(null)
   // The keyboard slides over the keypad. Only when it is higher than that, the note and the amount go up by what is missing.
   useLayoutEffect(() => effect(() => {
-    const el = all.current!, keys = covered.value
-    el.style.setProperty('--lift', '0px')
-    if (keys) { const note = low.current!; el.style.setProperty('--lift', `${Math.max(0, note.offsetTop + note.offsetHeight + 8 - el.offsetHeight + keys)}px`) }
+    const el = all.current!, keys = covered.value, was = parseFloat(el.style.getPropertyValue('--lift')) || 0, note = low.current!
+    // How much is missing, whatever it has gone up already. Once up it stays, also when the keyboard turns out a little lower: never up and down again.
+    const missing = keys ? Math.max(0, note.offsetTop + note.offsetHeight + was + 8 - el.offsetHeight + keys) : 0, lift = missing < was && keys && was - missing < 60 ? was : missing
+    if (lift !== was) el.style.setProperty('--lift', `${lift}px`)
   }), [])
   const category = store.category(categoryID), hex = hexOf(category), paise = typedPaise(text), sum = typedSum(text), paidBy = payment ?? store.usable('payments')
   // Only closes this screen, never one that was opened after it.
@@ -84,12 +97,12 @@ function EntryPage({ entry: e }: { entry: Entry }) {
   const setPerson = (id: string) => { setOwner(id); if (!old) chosen.value = id }
   const pick = (next = person) => {
     if (!category || store.belongs(category, next) || next === old?.person && categoryID === old.categoryID) { setPerson(next); return }
-    const name = store.name('people', next), first = store.quickCategory(next)
+    const name = brief(store.name('people', next)), first = store.quickCategory(next)
     question.value = {
-      title: `${name} does not have ${category.name}`, text: `This category is not set up for ${name}.`, buttons: [
-        { name: `Use it for ${name} too`, run: () => { if (store.share(category, next)) setPerson(next) } },
+      title: `${name} does not have ${brief(category.name)}`, text: `This category is not set up for ${name}.`, buttons: [
+        { name: `Use it for ${shortened(name, 14)} too`, run: () => { if (store.share(category, next)) setPerson(next) } },
         // Stays here, so the amount and the note are kept.
-        ...(first ? [{ name: `Choose from ${name}'s categories`, run: () => { setPerson(next); setCategory(first); setTimeout(() => { chooser.current?.querySelector('button')?.click() }, 30) } }] : []),
+        ...(first ? [{ name: `Choose from ${shortened(name, 14)}'s categories`, run: () => { setPerson(next); setCategory(first); setTimeout(() => { chooser.current?.querySelector('button')?.click() }, 30) } }] : []),
         { name: 'Cancel' },
       ],
     }
@@ -103,12 +116,12 @@ function EntryPage({ entry: e }: { entry: Entry }) {
           <IconButton name="Close" sign="close" onClick={close} />
           <span ref={chooser} class="row grow" style={{ minWidth: 0 }}><Dropdown options={choices} value={categoryID} onPick={setCategory} tiles class="glass pill" style={{ height: 44, gap: 8, padding: '0 14px 0 6px', maxWidth: '100%' }}
             label={(name, open) => <><span key={categoryID} class="bubble"><CategoryIcon category={category} size={34} /></span><span class={`b two ${old || name.length > 12 ? 'small' : ''}`} style={{ minWidth: 0 }}>{name}</span><Chevron open={open} /></>} /></span>
-          {old && <IconButton name="Delete" sign="trash" red onClick={() => confirm(`Delete ${money(old.paise)}${old.note ? ` for ${shortened(old.note, 40)}` : ''}?`, undefined, 'Delete', () => sweep(old.id, () => { store.delete(old); close() }))} />}
+          {old && <IconButton name="Delete" sign="trash" red onClick={() => askDelete(old, () => sweep(old.id, () => { store.delete(old); close() }))} />}
           <PersonPicker value={person} onPick={pick} compact={compact} {...(old ? { keeping: old.person } : {})} />
         </div>
         {/* Tapping the amount goes back to it from the note. */}
         <button type="button" class="circle grow" style={{ width: '100%', minHeight: 0 }} onClick={() => field.current?.blur()}>
-          <span ref={amount} data-low style={{ position: 'relative', opacity: paise ? 1 : .35, transition: 'opacity calc(.15s * var(--pace))' }}><Amount text={typedShown(text)} size={66} max={340} typed />
+          <span ref={amount} data-low data-amount style={{ position: 'relative', opacity: paise ? 1 : .35, transition: 'opacity calc(.15s * var(--pace))' }}><Amount text={typedShown(text)} size={66} max={340} typed />
             {/* Hangs below, so the amount stays where it is while you add up. */}
             {sum && <span class="heading m" style={{ position: 'absolute', left: '50%', top: 'calc(100% + 4px)', width: 330, translate: '-50% 0', overflow: 'hidden', whiteSpace: 'nowrap', display: 'flex', justifyContent: sum.length > 34 ? 'flex-end' : 'center' }}><span style={{ flex: 'none' }}>{sum}</span></span>}
           </span>

@@ -72,7 +72,7 @@ async function comeBack(found: URLSearchParams) {
   } catch (e) { refused(e); void syncNow() }
 }
 const signed = `${space}.signed`, lastSigned = () => { try { return Number(localStorage.getItem(signed) ?? 0) } catch { return 0 } }
-const welcome = () => tell('Signed in', 'Your expenses are now copied online by themselves.')
+const welcome = () => tell('Signed in', store.table.size ? 'Your expenses are now copied online by themselves.' : 'Expenses you had online come back in a moment. New ones are copied by themselves.')
 /** In the page Google came back to. The app below takes over when there is one; otherwise this one starts fresh, with the right size. */
 let back = false
 async function handOver() {

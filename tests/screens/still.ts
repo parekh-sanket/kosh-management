@@ -20,7 +20,7 @@ await Promise.all([(async () => {
 })(), (async () => {
   await press(b, 'History', '.tabbar'); for (const n of ['Earlier', 'Later']) await watch(b, `history ${n}`, () => press(b, n))
   await watch(b, 'a category', () => press(b, 'Food')); await watch(b, 'all again', () => press(b, 'All')); await watch(b, 'open search', () => press(b, 'Search')); await watch(b, 'close search', () => press(b, 'Close search'))
-  await watch(b, 'delete', async () => { await b.run("document.querySelector('.swipe button').click()"); await b.wait(800); await press(b, 'Delete'); await b.wait(400); await press(b, 'Delete') }); await watch(b, 'undo', () => press(b, 'Undo', '.island'))
+  await watch(b, 'delete', async () => { await b.run("document.querySelector('.swipe button').click()"); await b.wait(800); await press(b, 'Delete'); await b.wait(400); await press(b, 'Delete') })
   await watch(b, 'a list', () => press(b, 'Showing')); await watch(b, 'its choice', () => press(b, 'This year'))
 })(), (async () => {
   await press(c, 'Overview', '.tabbar'); await watch(c, 'overview earlier', () => press(c, 'Earlier')); await c.wait(500); for (const n of ['Show all', 'Show less']) await watch(c, n, () => press(c, n))

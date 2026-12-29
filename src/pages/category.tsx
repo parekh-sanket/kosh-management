@@ -2,7 +2,7 @@ import { arrive, useGlide } from '../ui/flow.ts'
 import { sweep } from '../ui/sweep.ts'
 import { useSignal } from '@preact/signals'
 import { useRef, useState } from 'preact/hooks'
-import { hexOf, listed, newIcon, newID, palette, suggestedIcons, type Category } from '../core/model.ts'
+import { brief, hexOf, listed, newIcon, newID, palette, suggestedIcons, type Category } from '../core/model.ts'
 import { iconGroups, search } from '../core/icons.ts'
 import { confirm, present, store } from '../ui/app.ts'
 import { BottomBar, Button, CategoryIcon, EditorPage, EmptyNote, Glow, IconGrid, InputField, MainButton, NameField, PeopleChips, RemoveButton, Scroll, SheetBar, Sign } from '../ui/parts.tsx'
@@ -14,7 +14,7 @@ export function ownerNames(c: Category) { const names = store.owners(c).map(p =>
 
 /** Gives a person another category: one that other people already use, or a new one. */
 export function AddCategory({ person, close }: { person: string; close: () => void }) {
-  const name = store.name('people', person), others = store.active('categories').filter(c => !store.belongs(c, person))
+  const name = brief(store.name('people', person)), others = store.active('categories').filter(c => !store.belongs(c, person))
   return <><Glow /><Scroll top={<SheetBar title={`Add for ${name}`} close={close} />} bottom={<BottomBar><MainButton title="New category" onClick={() => {
     let made = false
     present(done => <CategoryEditor category={newCategory([person])} onSave={() => { made = true }} close={done} />, { closed: () => { if (made) close() } })
@@ -50,8 +50,8 @@ export function CategoryEditor({ category: first, onSave, close }: { category: C
     {!searching.value && store.active('people').length > 1 && <div class="col" style={{ gap: 8 }}><span class="small b m" style={{ paddingLeft: 4 }}>Who it is for</span><PeopleChips value={c.people} onPick={people => change({ people })} /></div>}
     <div ref={rest} class="col" style={{ gap: 20 }}><InputField sign="search" prompt="Search icons: petrol, bank, grocery" value={words} onType={setWords} search focused={searching} />
     {found ? found.length ? icons(found.length === 1 ? '1 icon' : `${found.length} icons`, found) : <div style={{ padding: '40px 0' }}><EmptyNote title="No icon found" text="Try a simpler word, like food, bill or travel." /></div>
-      : <>{fitting.length > 0 && icons(`Suggested for ${name}`, fitting)}{iconGroups.map(g => icons(g.name, g.icons))}
-        {old && <RemoveButton title={store.isShared(old) ? 'Remove for all' : 'Remove category'} onClick={() => confirm(`Remove ${old.name}?`, store.isShared(old) ? 'It is removed for all people who have it. Old expenses stay.' : 'Old expenses stay.', 'Remove', () => sweep(old.id, () => { if (store.removeItem('categories', old)) close() }))} />}</>}
+      : <>{fitting.length > 0 && icons(`Suggested for ${brief(name)}`, fitting)}{iconGroups.map(g => icons(g.name, g.icons))}
+        {old && <RemoveButton title={store.isShared(old) ? 'Remove for all' : 'Remove category'} onClick={() => confirm(`Remove ${brief(old.name)}?`, store.isShared(old) ? 'It is removed for all people who have it. Old expenses stay.' : 'Old expenses stay.', 'Remove', () => sweep(old.id, () => { if (store.removeItem('categories', old)) close() }))} />}</>}
     </div>
   </EditorPage>
 }

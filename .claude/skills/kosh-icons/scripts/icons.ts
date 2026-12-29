@@ -1,4 +1,5 @@
 // Checks the icons, and draws some of them big enough to judge. Needs Node 22.18 or newer, and Chrome for a PNG.
+//   node icons.ts list                  every icon there is, by group
 //   node icons.ts check                 every icon follows the rules
 //   node icons.ts search bike           what people get for a word, best first
 //   node icons.ts sheet car dog gift    a picture of these icons, dark and light, next to well-known ones
@@ -80,8 +81,15 @@ function sheet(names: string[]) {
   console.log(existsSync(png) ? png : 'Chrome made no picture. Open the SVG in any browser.')
 }
 
+function list() {
+  for (const g of iconGroups) console.log(`${g.name}: ${g.icons.join(', ')}`)
+  const picked = new Set(iconGroups.flatMap(g => g.icons))
+  console.log(`\nOnly for the app itself: ${Object.keys(art).filter(n => !picked.has(n)).join(', ')}\n\nSmall signs, for Sign: ${Object.keys(signs).join(', ')}`)
+}
+
 const [what, ...names] = process.argv.slice(2)
 if (what === 'check') check()
 else if (what === 'sheet') sheet(names)
 else if (what === 'search') console.log(search(names.join(' ')).slice(0, 8).join('\n') || 'Nothing found.')
-else console.log('node icons.ts check\nnode icons.ts search <word>\nnode icons.ts sheet <name> [name...]')
+else if (what === 'list') list()
+else console.log('node icons.ts list\nnode icons.ts check\nnode icons.ts search <word>\nnode icons.ts sheet <name> [name...]')

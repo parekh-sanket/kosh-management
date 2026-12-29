@@ -60,7 +60,7 @@ await Promise.all([(async () => {
   await c.tap('History', 800)
   await see(c, 'history, months', async () => { await both(c, 'Earlier', 90, 'Later') }); await see(c, 'a category and all', () => both(c, 'Food', 120, 'All')); await see(c, 'search and close', () => both(c, 'Search', 120, 'Close search'))
   for (const ms of [60, 160]) await see(c, `an expense closed ${ms} ms after opening`, () => both(c, 'css:.swipe button', ms, 'Close'))
-  await shut(c); await see(c, 'deleting asked, then no', async () => { await c.tap('css:.swipe button', 900); await both(c, 'Delete', 80, 'Cancel') }); await see(c, 'delete', async () => { await c.tap('Delete', 500); await c.tap('Delete', 0) }, 1200); await see(c, 'and undo', () => both(c, 'Undo', 0, ''), 1000)
+  await shut(c); await see(c, 'deleting asked, then no', async () => { await c.tap('css:.swipe button', 900); await both(c, 'Delete', 80, 'Cancel') }); await see(c, 'delete', async () => { await c.tap('Delete', 500); await c.tap('Delete', 0) }, 1200)
   const line = await c.run<{ x: number; y: number }>("(()=>{const r=document.querySelector('.swipe').getBoundingClientRect();return{x:r.x+r.width-40,y:r.y+r.height/2}})()"); await see(c, 'a line swiped open and closed', async () => { await c.drag(line, -150, 0, { last: 500 }); await c.drag({ x: line.x - 150, y: line.y }, 150, 0, { last: 0 }) })
   await c.tap('Home', 800); await see(c, 'pay with, quickly', async () => { await c.tap('Food', 900); await both(c, 'Cash', 70, 'Credit card') }); await see(c, 'pay with, back and forth', () => both(c, 'UPI', 90, 'Credit card'))
 })()])

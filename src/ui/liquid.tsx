@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef } from 'preact/hooks'
 import { wideMonth } from '../core/dates.ts'
-import { budgetPace, warning, type CardBudget } from '../core/insights.ts'
+import { budgetPace, togetherID, warning, type CardBudget } from '../core/insights.ts'
 import { hexOf, type Budget } from '../core/model.ts'
 import { lengthName } from '../core/plan.ts'
 import { money, shortMoney, whole } from '../core/money.ts'
-import { settings, store } from './app.ts'
+import { isAll, settings, store } from './app.ts'
 import { dash, glide } from './motion.ts'
 import { Amount, AppIcon, BudgetPicture, cx, hexOfChoice, Sign } from './parts.tsx'
 import { colour } from './theme.ts'
@@ -72,7 +72,7 @@ export const budgetTitle = (categoryID: string | undefined, person: string | und
 
 /** "₹1,547 left", in small under the name of a card. A budget for all says "All: ₹851 over". The narrowest cards leave the last word to the colour. */
 export const CardBudgetNote = ({ card, narrow }: { card: CardBudget; narrow?: boolean }) => {
-  const all = !card.budget.person && store.active('people').length > 1, amount = shortMoney(Math.abs(card.left)), word = card.over ? 'over' : 'left'
+  const all = !isAll() && !card.budget.person && store.active('people').length > 1, amount = shortMoney(Math.abs(card.left)), word = card.over ? 'over' : 'left'
   return (
 <span class={cx('caption', card.over ? 'red' : 'soft s75')} style={{ whiteSpace: 'nowrap', lineHeight: 1.15 }}>{all ? `All: ${amount}${narrow ? '' : ` ${word}`}` : `${amount} ${word}`}</span>)
 }
@@ -86,7 +86,7 @@ export function BudgetGlass({ budget: b, wide, pour, now }: { budget: Budget; wi
     <div class="col" style={{ height: h, padding: wide ? 18 : 14, gap: wide ? 0 : 1, position: 'relative', whiteSpace: 'nowrap', textAlign: 'left' }}>
       {wide ? <>
         <div class="row" style={{ gap: 11 }}>{picture}
-          <span class="col grow" style={{ gap: 1 }}><span class="b one">{b.categoryID ? budgetTitle(b.categoryID, b.person) : 'All spending'}</span><span class="small m">{b.period === 1 ? wideMonth(now) : lengthName(b)}</span></span>
+          <span class="col grow" style={{ gap: 1 }}><span class="b one">{b.categoryID ? budgetTitle(b.categoryID, b.person) : 'All spending'}</span><span class="small m">{b.id === togetherID ? 'All budgets together' : b.period === 1 ? wideMonth(now) : lengthName(b)}</span></span>
           <span class={cx('small', over ? 'red' : 'm')}>{{ over: 'Over', fast: 'Going fast', onTrack: 'On track' }[pace.state]}</span>
         </div>
         <span class="grow" />

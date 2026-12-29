@@ -3,7 +3,7 @@ import { addDays, inRange, startOfDay, type Range } from './dates.ts'
 import type { Change, Deletion, Disk, Saved, Times } from './disk.ts'
 import { money } from './money.ts'
 import {
-  freshLists, newIcon, newID, nouns, type Budget, type Category, type Choice, type Expense, type Item, type Lists, type ListName, type Query,
+  brief, freshLists, newIcon, newID, nouns, type Budget, type Category, type Choice, type Expense, type Item, type Lists, type ListName, type Query,
 } from './model.ts'
 import { amountIn, budgetRange, countsAfter, inForce, lengthName, monthNumber, monthStart, sameBudget, sameKind, withAmount } from './plan.ts'
 import { Table, type Row } from './table.ts'
@@ -16,7 +16,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const plain = ({ id, paise, categoryID, person, payment, date, note }: Expense): Expense => ({ id, paise, categoryID, person, payment, date, note })
 const sameName = (a: string, b: string) => fold(a) === fold(b)
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-const localDay = (at: number) => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+export const localDay = (at: number) => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /**
  * The app's data. A change shows at once and is written to the phone straight after, so nothing ever
@@ -87,6 +87,9 @@ export class Store {
   async backUp() { if (this.open) { await this.writing; try { await this.disk.backUp(localDay(Date.now())); this.log('backup', 'Daily backup saved') } catch (e) { this.log('problem', `Daily backup failed: ${e}`) } } }
   log(kind: string, text: string) { this.disk.log(`${localDay(Date.now())} ${new Date().toTimeString().slice(0, 8)} ${kind.padEnd(7)} ${text.replace(/\s*\n\s*/g, ' ')}`) }
   readLog() { return this.disk.readLog() }
+  /** The first day of the log that stays when the old part is removed: the last 7 days. */
+  get logFrom() { return addDays(Date.now(), -6) }
+  trimLog() { return this.disk.trimLog(localDay(this.logFrom)) }
 
   // MARK: Changing. Every change goes through here, so every change is stored and in the log.
 
@@ -212,10 +215,10 @@ export class Store {
   }
 
   /** The categories this person used most in the last 60 days, kept in your own order so they stay put. */
-  oftenUsed(count: number, person: string, now = Date.now()): Category[] {
+  oftenUsed(count: number, person: string | undefined, now = Date.now()): Category[] {
     if (!count) return []
     const today = startOfDay(now), usable = this.categoriesFor(person), ids = new Set(usable.map(c => c.id))
-    const used = this.totals({ range: { from: addDays(today, -60), to: addDays(today, 2) }, person }).filter(t => ids.has(t.id)).sort((a, b) => b.count - a.count || b.paise - a.paise)
+    const used = this.totals({ range: { from: addDays(today, -60), to: addDays(today, 2) }, ...(person ? { person } : {}) }).filter(t => ids.has(t.id)).sort((a, b) => b.count - a.count || b.paise - a.paise)
     const top = new Set(used.slice(0, count).map(t => t.id))
     return usable.filter(c => top.has(c.id))
   }
@@ -241,7 +244,7 @@ export class Store {
     const waiting = (i: Item) => 'people' in i && i.people.length > 0 && !this.owners(i).length
     const taken = twins.find(i => !i.archived && !waiting(i))
     if (taken && !item.archived) {
-      this.problem.value = `There is already a ${nouns[name]} called ${taken.name}.` + (name === 'categories' ? ' To use it for more people, edit it and change who it is for.' : '')
+      this.problem.value = `There is already a ${nouns[name]} called ${brief(taken.name)}.` + (name === 'categories' ? ' To use it for more people, edit it and change who it is for.' : '')
       return undefined
     }
     if (!all.some(i => i.id === item.id) && twins[0]) {
@@ -280,9 +283,10 @@ export class Store {
   /** When its only person was removed nobody has it. It waits under "Add a category", and comes back with them. */
   belongs(c: Category, person: string) { return !c.people.length || c.people.includes(person) }
   isShared(c: Category) { return this.active('people').filter(p => this.belongs(c, p.id)).length > 1 }
-  /** This person's categories in this person's order. New ones come last. */
-  categoriesFor(person: string): Category[] {
-    return this.ask('categories ' + person, () => {
+  /** This person's categories in this person's order. New ones come last. Without a person: everyone's, each of them once. */
+  categoriesFor(person: string | undefined): Category[] {
+    return this.ask('categories ' + (person ?? ''), () => {
+      if (!person) return this.active('categories').filter(c => this.active('people').some(p => this.belongs(c, p.id)))
       const own = this.active('categories').filter(c => this.belongs(c, person)), order = this.data.orders[person]
       if (!order) return own
       const place = new Map(order.map((id, i) => [id, i]))

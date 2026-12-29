@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { backupText, readBackup } from '../src/core/backup.ts'
 import { MemoryDisk } from '../src/core/disk.ts'
 import { newID, type Expense } from '../src/core/model.ts'
+import { inForce } from '../src/core/plan.ts'
 import { Store } from '../src/core/store.ts'
 import { MemoryCloud, newState, sync, waiting, type SyncState } from '../src/core/sync.ts'
 
@@ -147,4 +148,24 @@ test('a hidden category that is added again on another phone is shown again', as
   a.store.saveItem('categories', gym); a.store.save(spend(a.store, 1, { categoryID: gym.id })); a.store.removeItem('categories', gym); await a.sync(); await tick()
   const b = await phone(cloud), again = { ...gym, id: newID() }; b.store.saveItem('categories', again); b.store.save(spend(b.store, 2, { categoryID: again.id })); await b.sync(); await a.sync(); await b.sync(); await equal(a, b)
   for (const p of [a, b]) { const all = p.store.data.categories.filter(c => c.name === 'Gym'); assert.equal(all.length, 1); assert(!all[0]!.archived); assert.equal(p.store.spentOn({ categoryID: all[0]!.id }), 300) }
+})
+
+test('the app is deleted and added again: everything comes back, whatever was done before signing in', async () => {
+  const month = (by: number) => new Date(new Date().getFullYear(), new Date().getMonth() + by, 10).getTime()
+  for (const before of ['nothing', 'expense', 'budget', 'both', 'cash'] as const) {
+    const cloud = new MemoryCloud(), a = await phone(cloud), s = a.store
+    // Removed before the first copy, so online nobody ever heard of them.
+    s.removeItem('payments', s.item('payments', 'cash')!); s.removeItem('categories', cat(s, 'Health')); s.removeItem('people', s.item('people', 'home')!); s.saveItem('categories', { ...cat(s, 'Food'), name: 'Khana' }); s.saveItem('people', { ...s.item('people', 'wife')!, name: 'Priya' })
+    for (let i = 0; i < 700; i++) s.save(spend(s, 1 + i % 9, { date: month(-(i % 14)), note: 'n' + i })); s.saveBudget({ id: newID(), paise: 25_000_00, period: 1, person: 'me' }); await a.sync(); const right = shown(s), old = new Map(s.table.all.map(r => [r.id, r.paise]))
+    // The old phone is gone. This one knows nothing.
+    const b = await phone(cloud), n = b.store
+    if (before === 'expense' || before === 'both') n.save(spend(n, 77)); if (before === 'cash') n.save(spend(n, 77, { payment: 'cash' })); if (before === 'budget' || before === 'both') n.saveBudget({ id: newID(), paise: 9_000_00, period: 1, person: 'me' })
+    await b.sync(); await b.sync(); await equal(b)
+    for (const [id, paise] of old) assert.equal(n.table.get(id)?.paise, paise, before); assert.equal(n.table.size, 700 + (['nothing', 'budget'].includes(before) ? 0 : 1), before)
+    if (before === 'nothing') assert.deepStrictEqual(shown(n), right)
+    assert.equal(!!n.item('payments', 'cash'), before === 'cash', before); assert(!cat(n, 'Health') && !n.item('people', 'home') && cat(n, 'Khana') && !cat(n, 'Food') && n.name('people', 'wife') === 'Priya', before)
+    assert.equal(n.data.budgets.length, 1, before); const limit = (by: number) => inForce(n.data.budgets[0]!, month(by))?.paise; assert.equal(limit(-1), 25_000_00, before); assert.equal(limit(0), before === 'budget' || before === 'both' ? 9_000_00 : 25_000_00, before)
+    // And once more on a third one.
+    const c = await phone(cloud); await c.sync(); await equal(b, c)
+  }
 })

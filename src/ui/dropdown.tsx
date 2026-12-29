@@ -16,8 +16,8 @@ export function DropdownButton({ label, width, twice, draw, class: c, style, nam
   label: (open: boolean) => ComponentChildren; width: number; twice?: (() => void) | undefined
   draw: (close: () => void) => ComponentChildren; class?: string; style?: object; name?: string
 }) {
-  const id = useId(), last = useRef(0)
-  return <Button {...(name ? { label: name } : {})} class={c ?? ''} style={style as never} onClick={(e: MouseEvent) => {
+  const id = useId(), last = useRef(-gap)
+  return <Button {...(name ? { label: name } : {})} aria-haspopup="menu" aria-expanded={panel.value?.id === id} class={c ?? ''} style={style as never} onClick={(e: MouseEvent) => {
     const now = performance.now(), again = twice && now - last.current < gap
     last.current = now
     // Two very quick taps can both land here, before the panel is drawn.

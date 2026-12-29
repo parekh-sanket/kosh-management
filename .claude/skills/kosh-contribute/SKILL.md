@@ -1,11 +1,24 @@
 ---
 name: kosh-contribute
-description: How to work on Kosh Management, the open-source expense manager, from setting it up to a finished pull request, with its code rules, how to keep people's saved data safe, and the two rounds of checking every feature gets. Use when fixing a bug, building a feature, reviewing or testing a change, or preparing a contribution to Kosh.
+description: Start here to work on Kosh Management, the open-source expense manager. Covers setting it up, where everything is in the code, its rules, how to add a setting, page or feature, keeping people's saved data safe, and what to check before a pull request. Use when fixing a bug, building or changing a feature, reviewing a change, or preparing a contribution to Kosh.
 ---
 
 # Working on Kosh
 
 People keep years of their money in this app, on their own phone. A change must never lose, move or miscount any of it. That comes before every other rule.
+
+## Which one to read
+
+| For | Read |
+|---|---|
+| Where a thing is, and how to add a setting, page or feature | [references/code-map.md](references/code-map.md) |
+| Screens, colours, words, components | The skill `kosh-design` |
+| Animations | `references/motion.md` in the skill `kosh-design` |
+| Icons: which there are, and drawing one | The skill `kosh-icons` |
+| Running and writing tests | The skill `kosh-test` |
+| Before you send it | [references/pull-request.md](references/pull-request.md) |
+
+**The order of work:** read the page of the feature in `docs/features`, look for what is there already, build it, check it twice, write down what you found, send it.
 
 ## Start
 
@@ -16,7 +29,7 @@ npm run dev        # http://127.0.0.1:5180/?demo has six months of made-up expen
 
 It needs Node 24. No keys are needed: without signing in, everything works on the phone alone. For the copy online, use your own Firebase project, as `docs/SETUP.md` tells.
 
-Read `docs/HOW-IT-WORKS.md` once. For anything on the screen also use the skills `kosh-design` and `kosh-icons`.
+Read `docs/HOW-IT-WORKS.md` once.
 
 ## Rules for the code
 
@@ -41,37 +54,17 @@ Old data, old backups and phones with yesterday's version all still exist.
 
 Every feature is checked twice. In the second round, look for what the first did not think of.
 
-1. **Run everything.** The screens need `npm run dev` running, and Chrome on a Mac.
+1. **Run what belongs to your change.** Stop `npm run dev` first.
 
    ```sh
-   npm run check
-   npm test
-   SEEDS=150 npm test          # when syncing or saving changed
-   npm run screens
-   node tests/screens/budgets.ts
-   node tests/screens/budgets2.ts
-   node tests/screens/touch.ts
-   node tests/screens/touch2.ts
-   node tests/screens/twice.ts
-   node tests/screens/saving.ts
-   node tests/screens/still.ts
-   node tests/screens/closing.ts
-   node tests/screens/people.ts
-   node tests/screens/smooth.ts
-   node tests/screens/analysis.ts
-   node tests/screens/choices.ts
-   node tests/screens/opening.ts
-   node tests/screens/monkey.ts 7 50
-   node tests/screens/account.ts
-   node tests/screens/return.ts
-   npm run build
+   npm run ready
    ```
 
-   A screen test prints `ok` or `FAIL` for each step. Read it: it does not stop at the first one.
-2. **Write tests for what you made**, also for when it goes wrong: nothing filled in, a very big amount, the last day of a month, February, two phones at once, no internet.
-3. **Use it by hand** at 393 by 852 and 375 by 667, dark and light. Use every button of the page you changed.
-4. **Write down every problem** you find in `docs/QA.md`, also the ones you fixed, and what is still not perfect.
-5. Changed something people see? Then also `docs/USING.md`.
+   It finds out which files you changed, runs the right tests one at a time, and says what is left to do by hand. The skill `kosh-test` tells more, also what to do when something fails.
+2. **Write tests for what you made**, also for when it goes wrong.
+3. **Use it by hand.** The list of what to try is in the skill `kosh-test`.
+4. **Write down every problem** you find in `docs/QA.md`, also the ones you fixed: a heading with the feature and the date, a table with the problem and the result, and one line with what you tried and what you did not.
+5. Changed something people see? Then also its page in `docs/features`, and `docs/USING.md`. New photos: `node scripts/photos.ts`, with `npm run dev` running.
 
 Say what was really checked. A computer that looks like an iPhone is not an iPhone.
 
@@ -79,7 +72,7 @@ Say what was really checked. A computer that looks like an iPhone is not an iPho
 
 1. Fork the project, and make a branch with a short name.
 2. One subject for each pull request. Everything pushed to `main` goes live by itself, so nobody works in `main` directly.
-3. In the pull request: what changes for the user, how it was checked, and pictures of the screen before and after.
+3. Go through [references/pull-request.md](references/pull-request.md). In the pull request: what changes for the user, how it was checked, and pictures of the screen before and after.
 4. What you send in is shared under the same licence as the project, Apache 2.0. Only send what you made yourself or may share.
 5. Ask the owner first for something big, or when it changes how the app looks everywhere.
 

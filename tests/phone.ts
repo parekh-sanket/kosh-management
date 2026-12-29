@@ -1,14 +1,16 @@
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+const browser = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find(p => p && existsSync(p))
 const wait = (ms: number) => new Promise(ok => setTimeout(ok, ms))
 
 /** Chrome without a window, pretending to be an iPhone 15 Pro with real touches. It never shows up on the screen. */
 export async function openPhone(url: string, { width = 393, height = 852, touch = true } = {}) {
+  if (!browser) throw new Error('Chrome was not found. Set CHROME to where it is.')
   const home = mkdtempSync(join(tmpdir(), 'phone-'))
-  const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--no-first-run', '--hide-scrollbars', '--mute-audio', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+  const chrome = spawn(browser, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--no-first-run', '--hide-scrollbars', '--mute-audio', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   const address = await new Promise<string>(ok => { let text = ''; chrome.stderr.on('data', d => { text += d; const m = /ws:\/\/\S+/.exec(text); if (m) ok(m[0]) }) })
   const pages = await (await fetch(`http://${new URL(address).host}/json`)).json() as { type: string; webSocketDebuggerUrl: string }[]
   const socket = new WebSocket(pages.find(p => p.type === 'page')!.webSocketDebuggerUrl), asked = new Map<number, (v: any) => void>(), problems: string[] = []

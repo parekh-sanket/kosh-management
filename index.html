@@ -15,20 +15,35 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./kosh-icon-180.png">
-  <link rel="apple-touch-startup-image" href="./start.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)">
+  <link rel="apple-touch-startup-image" href="./opening.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)">
   <style>
-    /* Shown only when opening takes longer than a moment, so the screen is never just empty. The app takes it away. */
-    #wait { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; color: #8d8f98; font: 15px -apple-system, system-ui, sans-serif; opacity: 0; animation: wait .3s .25s forwards; }
-    #wait i { width: 74px; height: 74px; border-radius: 50%; border: 1px solid rgb(140 143 152 / .5); background: linear-gradient(transparent 52%, rgb(140 143 152 / .45) 52%); animation: breathe 1.6s ease-in-out infinite alternate; }
+    /* The first thing there is, and the same as the picture an iPhone shows before it (scripts/opening-picture.ts), so the screen is
+       never empty. The app takes it away. */
+    #wait { position: fixed; inset: 0; z-index: 1; color: #8d8f98; font: 15px -apple-system, system-ui, sans-serif; }
+    /* Only while there is something to wait for: the liquid flows and rises. Everything moves by transform, so it stays smooth. */
+    #wait i { position: absolute; left: 50%; top: 50%; width: 128px; height: 128px; margin: -64px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 8%, rgb(255 255 255 / .2), rgb(255 255 255 / .06) 70%); animation: float 1.5s ease-in-out infinite alternate; }
+    #wait b { position: absolute; inset: 0; animation: fill 7s ease-out forwards; }
+    #wait svg { position: absolute; left: 0; top: 0; }
+    #wait b svg { left: -30px; top: 68px; animation: flow 2.4s linear infinite; } #wait b svg:first-child { left: -86px; top: 62px; animation-duration: 3.6s; }
+    #wait div { position: absolute; left: 0; right: 0; top: calc(50% + 100px); display: flex; flex-direction: column; align-items: center; gap: 22px; }
     #wait span { opacity: 0; animation: wait .4s 5s forwards; text-align: center; padding: 0 40px; line-height: 1.4; }
     #wait a { visibility: hidden; padding: 13px 24px; border-radius: 99px; background: rgb(140 143 152 / .22); color: #fff; text-decoration: none; animation: again 0s 9s forwards; }
     @keyframes again { to { visibility: visible; } }
     @keyframes wait { to { opacity: 1; } }
-    @keyframes breathe { from { transform: scale(.94); } }
+    @keyframes float { to { transform: translateY(-6px); } }
+    @keyframes fill { to { transform: translateY(-34px); } }
+    @keyframes flow { to { transform: translateX(-120px); } }
+    @media (prefers-reduced-motion: reduce) { #wait i, #wait b, #wait svg { animation: none; } }
   </style>
 </head>
 <body>
-  <div id="wait" role="status"><i></i><span>Opening Kosh. Your expenses are safe on this phone.</span><a href="./">Open again</a></div>
+  <div id="wait" role="status">
+    <i aria-hidden="true">
+      <b><svg width="360" height="130"><path d="M0 8Q30-3 60 8T120 8T180 8T240 8T300 8T360 8V130H0Z" fill="#56729f"/></svg><svg width="360" height="130"><defs><linearGradient id="w1" gradientUnits="userSpaceOnUse" x2="0" y2="70"><stop stop-color="#6aa2f5"/><stop offset="1" stop-color="#5f58dc"/></linearGradient></defs><path d="M0 8Q30-3 60 8T120 8T180 8T240 8T300 8T360 8V130H0Z" fill="url(#w1)"/></svg></b>
+      <svg width="128" height="128" viewBox="0 0 300 300" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round"><circle cx="150" cy="150" r="147" stroke-opacity=".5" stroke-width="5"/><path d="M52 100A110 110 0 0 1 112 47" stroke-opacity=".6" stroke-width="9"/><path d="M98 77H207M98 120H207M98 77H140C197 77 197 163 140 163H102L180 240" stroke-width="20"/></svg>
+    </i>
+    <div><span>Opening Kosh. Your expenses are safe on this phone.</span><a href="./">Open again</a></div>
+  </div>
   <div id="app"></div>
   <script type="module" src="./src/main.tsx"></script>
 </body>

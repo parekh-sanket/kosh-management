@@ -9,7 +9,7 @@ await Promise.all([(async () => {
   await step(p, 'home', async () => {
     const people = [await name(p)]
     for (let i = 0; i < 8; i++) { await swipe(p, -50); const now = await name(p); if (now === people[0]) break; people.push(now) }
-    ok('up goes through everybody, and then the first again', people.length >= 3 && new Set(people).size === people.length && await name(p) === people[0], people.join()); ok('never All on Home', !people.includes('All')); ok('no list opens', !await menu(p))
+    ok('up goes through everybody, and then the first again', people.length >= 3 && new Set(people).size === people.length && await name(p) === people[0], people.join()); ok('All is among them, once', people.filter(n => n === 'All').length === 1); ok('no list opens', !await menu(p))
     await swipe(p, 50); ok('down goes back, from the first to the last', await name(p) === people.at(-1), await name(p)); await swipe(p, -50); ok('and up again', await name(p) === people[0])
     ok('it is at its place again', await rest(p))
     await swipe(p, -9); ok('a tiny move changes nothing', await name(p) === people[0] && await rest(p) && !await menu(p)); await swipe(p, 0, { dx: -60 }); ok('sideways changes nothing', await name(p) === people[0])

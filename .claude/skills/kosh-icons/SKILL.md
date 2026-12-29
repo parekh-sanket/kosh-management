@@ -68,7 +68,7 @@ In the file each icon is on one line, without comments.
 
 ## Adding one
 
-1. **Look first.** Search `src/core/icons.ts`: maybe an icon only needs another word.
+1. **Look first.** `node .claude/skills/kosh-icons/scripts/icons.ts list` names every icon there is, and `search bike` finds one by a word. Maybe one only needs another word in `src/core/icons.ts`.
 2. **Draw it** in `art` in `src/ui/art.ts`, next to related ones. Name it in small letters, with a dot between words.
 3. **Let people pick it.** In `src/core/icons.ts`:
    - add the name to the right group in `iconGroups`, next to what is like it. That is also the order people see;

@@ -27,6 +27,8 @@ export interface Disk {
   backUp(day: string): Promise<void>
   log(line: string): void
   readLog(): Promise<string>
+  /** Removes what the log says about the days before this one. */
+  trimLog(day: string): Promise<void>
 }
 
 /** By UTC, so it stays the same wherever the phone goes. */
@@ -45,7 +47,8 @@ export function within<T>(ms: number, work: Promise<T>) {
   let timer: ReturnType<typeof setTimeout> | undefined
   return Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Silent()), ms) })]).finally(() => clearTimeout(timer))
 }
-const logLimit = 4_000
+/** The log can have 5 megabytes. Only when it is full the oldest lines make way, so that it can never take the room of the expenses. */
+export const logLimit = 10_000, lineLimit = 500
 
 export class PhoneDisk implements Disk {
   private opening: Promise<IDBDatabase> | undefined
@@ -176,8 +179,15 @@ export class PhoneDisk implements Disk {
   log(line: string) {
     this.change(['log'], tx => {
       const log = tx.objectStore('log')
-      log.add(line).onsuccess = e => { const last = (e.target as IDBRequest<number>).result; if (last % 200 === 0 && last > logLimit) log.delete(IDBKeyRange.upperBound(last - logLimit)) }
+      log.add(line.slice(0, lineLimit)).onsuccess = e => { const last = (e.target as IDBRequest<number>).result; if (last % 200 === 0 && last > logLimit) log.delete(IDBKeyRange.upperBound(last - logLimit)) }
     }).catch(() => {})
+  }
+  async trimLog(day: string) {
+    await this.change(['log'], tx => {
+      // From the oldest on, up to the first line that stays.
+      const log = tx.objectStore('log'), all = log.openCursor()
+      all.onsuccess = () => { const at = all.result; if (at && String(at.value).slice(0, 10) < day) { at.delete(); at.continue() } }
+    }, patience.all)
   }
   async readLog() { return (await done((await this.db()).transaction('log').objectStore('log').getAll())).map(l => l + '\n').join('') }
 }
@@ -205,4 +215,5 @@ export class MemoryDisk implements Disk {
   async backUp(day: string) { this.copies = [...new Set([...this.copies, day])].slice(-kept) }
   log(line: string) { this.lines.push(line) }
   async readLog() { return this.lines.join('\n') }
+  async trimLog(day: string) { const first = this.lines.findIndex(l => l.slice(0, 10) >= day); this.lines = first < 0 ? [] : this.lines.slice(first) }
 }

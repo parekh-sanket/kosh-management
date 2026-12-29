@@ -12,9 +12,11 @@
 4. Choose the day and how you paid. It starts with today and your first way to pay.
 5. Tap **Done**. It is saved at once, also without internet.
 
-A message at the top lets you **Undo** or **Edit** it straight after.
+A message at the top lets you **Edit** or **Delete** it straight after. It gets small and goes away by itself. Swipe it up to make it small at once, or switch it off under **Settings > Pop-up after saving**.
 
 To add it for someone else, tap the name at the top right and choose the person. Or swipe up or down on the name to go to the next person or the one before. This works on every page. Kosh stays with that person until you choose someone else, also after Done and after closing the app.
+
+**All**, in the same list, shows what everyone spent together. Nothing is saved there: tap a category or **+** and Kosh asks who it is for, goes to that person, and opens the add page. Changing or deleting an expense works the same way. Kosh always opens with the last person, never with All.
 
 <br clear="right">
 
@@ -24,7 +26,7 @@ To add it for someone else, tap the name at the top right and choose the person.
 
 - The top shows what you spent this month, what is left of the budget, and today.
 - **Suggested** are the categories you used most in the last 60 days.
-- A card with a budget fills up like a glass. Red means it is over.
+- A card with a budget is a glass that empties as you spend. Red means it is over.
 - **Hold and drag** a card to move it.
 - Tap **Add** to make a new category.
 
@@ -55,7 +57,7 @@ You can hide and reorder the sections under **Settings, Overview screen**.
 3. Type the limit. Your last months are shown next to it, and you can tap one to use its amount.
 4. Choose how long it lasts, and tap **Save**.
 
-A budget for **All** is its own budget for everyone together. It is not the sum of the others.
+A budget for **All** is its own budget for everyone together. Without one, All shows everyone's own monthly budgets added up, once every person has one.
 
 Tap a budget to change or delete it.
 
@@ -129,11 +131,17 @@ Your expenses are on your phone. **Deleting the app deletes them**, so do one of
 - What starts later is under **Coming up** on the Budgets page, and what is over is under **Finished**.
 - The bin offers to **stop** a budget, which keeps it for earlier months, or to delete everything.
 
+## Last month in pictures
+
+From the 1st to the 5th Kosh opens with a short animated review of last month. In a hurry? Tap **+** and add your expense, it comes back later. How often is up to you, in **Settings, Month review**. There you can also switch it off. Hold **+** to see it on any day.
+
 ## Common questions
 
 **Can the iPhone delete my expenses by itself?** Safari's 7-day clean-up skips apps on the Home Screen. An iPhone that is almost full can still remove data, and deleting the app removes it too. Sign in with Google, and there is always a copy to get back. A red dot on the Settings button means new expenses are not being copied online.
 
-**Do I have to add it to the Home Screen again after an update?** No. A new version is fetched by itself while you are online, and is there the next time you open the app. Your expenses stay as they are.
+**Do I have to add it to the Home Screen again after an update?** No. A new version is fetched by itself while you are online. A green dot on the Settings button says it is there: tap **Update now** in Settings, or it shows the next time you open the app. Your expenses stay as they are.
+
+**Does it stop when the website stops?** No. Once it is on your Home Screen it stays on your phone, and the online copy goes on too. Only new versions come from the website. **Settings, Connection and updates** shows what is connected.
 
 **I deleted the app. Are my expenses gone?** Not if you had signed in. Open the app, tap **Used Kosh before?** on Home, and sign in with the same Google account.
 

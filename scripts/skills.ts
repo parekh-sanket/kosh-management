@@ -9,6 +9,7 @@ const icons = ['src/ui/art.ts', 'src/ui/theme.ts', 'src/ui/parts.tsx', 'src/core
 const source: Record<string, string[]> = {
   'kosh-icons': icons,
   'kosh-design': [...icons, ...readdirSync('src/ui').map(f => `src/ui/${f}`), 'src/charts/charts.tsx', 'src/pages/category.tsx', 'src/pages/budgets.tsx'],
+  'kosh-test': ['tests/phone.ts', 'tests/which.ts', 'tests/screens/lib.ts', 'tests/screens/review.ts', 'tests/screens/review-days.ts', 'tests/screens/review-fit.ts', 'tests/screens/update.ts', 'tests/store.test.ts', 'scripts/ready.ts'],
   'kosh-contribute': ['docs/HOW-IT-WORKS.md', 'docs/SETUP.md', 'docs/QA.md'],
 }
 const filesIn = (dir: string): string[] => readdirSync(dir).filter(f => !f.startsWith('.')).flatMap(f => { const p = join(dir, f); return statSync(p).isDirectory() ? filesIn(p) : [p] })

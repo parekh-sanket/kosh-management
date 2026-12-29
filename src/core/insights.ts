@@ -60,7 +60,16 @@ export const shortest = (all: Budget[]) => all.reduce<Budget | undefined>((a, b)
 export function overallBudget(store: Store, person?: string, now = Date.now()) {
   // With only one person, a budget for that person and one for all are the same thing.
   const people = store.active('people'), alone = people.length === 1 ? people[0]!.id : undefined
-  return shortest(budgetsFor(store, undefined, now).filter(b => !b.categoryID && (b.person === person || alone !== undefined && [undefined, alone].includes(person) && [undefined, alone].includes(b.person))))
+  return shortest(budgetsFor(store, undefined, now).filter(b => !b.categoryID && (b.person === person || alone !== undefined && [undefined, alone].includes(person) && [undefined, alone].includes(b.person)))) ?? (person ? undefined : together(store, undefined, now))
+}
+/** Stands for everyone's own budgets added up. It is only shown, never saved. */
+export const togetherID = 'together'
+/** Without a budget for all: everyone's own monthly ones added up, for all spending or for one category. Only when everyone who can spend on
+    it has one. Else someone's spending would count without their limit, and it would look like too much. */
+function together(store: Store, categoryID: string | undefined, now: number): Budget | undefined {
+  const category = store.category(categoryID), people = store.active('people').filter(p => !category || store.belongs(category, p.id)), all = budgetsFor(store, undefined, now).filter(b => b.period === 1 && b.categoryID === categoryID)
+  const own = people.map(p => all.find(b => b.person === p.id)?.paise ?? 0)
+  return store.active('people').length > 1 && own.length && own.every(paise => paise > 0) ? { id: togetherID, period: 1, paise: own.reduce((a, b) => a + b, 0), ...(categoryID ? { categoryID } : {}) } : undefined
 }
 
 /** Whether a month was written down from (almost) its first day. */
@@ -106,12 +115,13 @@ export function pastMonths(store: Store, b: Budget, count = 6, now = Date.now())
 /** The budget of a category card on Home. */
 export interface CardBudget { budget: Budget; left: number; over: boolean; level: number }
 /** The person's own budget for a category, or else the one for all. When only the one for all is over, that one: there is nothing left to spend. */
-export function cardBudget(store: Store, category: string, person: string, now = Date.now()): CardBudget | undefined {
+export function cardBudget(store: Store, category: string, person: string | undefined, now = Date.now()): CardBudget | undefined {
   const found = budgetsFor(store, undefined, now).filter(b => b.categoryID === category), look = (budget?: Budget): CardBudget | undefined => {
     if (!budget) return undefined
     const left = budget.paise - spentOf(store, budget, now)
     return { budget, left, over: left < 0, level: Math.max(left, 0) / Math.max(budget.paise, 1) }
   }
+  if (!person) return look(shortest(found.filter(b => !b.person)) ?? together(store, category, now))
   const own = look(shortest(found.filter(b => b.person === person))), all = look(shortest(found.filter(b => !b.person)))
   return own && (own.over || !all?.over) ? own : all
 }

@@ -4,7 +4,7 @@ import { useSignal, type Signal } from '@preact/signals'
 import { memo } from 'preact/compat'
 import type { ButtonHTMLAttributes, ComponentChildren, CSSProperties, HTMLAttributes, RefObject } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { choiceIcon, grey, hexOf, shortened, type Category, type Choice } from '../core/model.ts'
+import { choiceIcon, grey, hexOf, nameLimit, noteLimit, shortened, type Category, type Choice } from '../core/model.ts'
 import { money } from '../core/money.ts'
 import { iPhone, store, twice } from './app.ts'
 import { art, path, signs } from './art.ts'
@@ -129,7 +129,7 @@ export const IconButton = ({ name, sign, icon, red, onClick }: { name: string; s
   <Button label={name} class={cx('frost circle', red && 'red')} style={{ width: 44, height: 44, flex: 'none' }} onClick={onClick}>{icon ? <AppIcon name={icon} size={21} /> : <Sign name={sign!} size={17} />}</Button>
 export const MainButton = ({ title, enabled = true, onClick }: { title: string; enabled?: boolean; onClick: () => void }) =>
   <Button disabled={!enabled} class={cx('frost pill b heading', !enabled && 'm')} style={{ width: '100%', height: 58 }} onClick={onClick}>
-    <span class="pill one" style={{ position: 'absolute', inset: 2, padding: '0 16px', ...(enabled ? { background: ink(.92), color: 'var(--background)' } : {}) }}>{title}</span>
+    <span class="pill" style={{ position: 'absolute', inset: 2, padding: '0 16px', ...(enabled ? { background: ink(.92), color: 'var(--background)' } : {}) }}><span class="one">{title}</span></span>
   </Button>
 export const Pill = ({ children, height = 40, active, onClick, class: c, style, label }: { children: ComponentChildren; height?: number; active?: boolean; onClick?: () => void; class?: string; style?: Style; label?: string }) =>
   <Button {...(label ? { label } : {})} class={cx('pill', active ? 'on' : 'glass', c)} style={{ minHeight: height, padding: '0 18px', gap: 7, ...style }} {...(onClick ? { onClick } : {})}>{children}</Button>
@@ -138,7 +138,7 @@ export const RemoveButton = ({ title, onClick }: { title: string; onClick: () =>
 export const StepButton = ({ later, onClick }: { later?: boolean; onClick: (() => void) | undefined }) =>
   <Button label={later ? 'Later' : 'Earlier'} disabled={!onClick} class="circle" style={{ width: 48, height: 40, flex: 'none', opacity: onClick ? 1 : .2 }} {...(onClick ? { onClick } : {})}><Sign name={later ? 'right' : 'left'} size={15} weight={2} /></Button>
 /** Does something only on two quick taps. */
-export function useTwice(run: () => void) { const last = useRef(0); return () => { const now = performance.now(); if (now - last.current < twice) run(); last.current = now } }
+export function useTwice(run: () => void) { const last = useRef(-twice); return () => { const now = performance.now(); if (now - last.current < twice) run(); last.current = now } }
 
 // MARK: Choosing one of a few
 
@@ -230,11 +230,11 @@ export function InputField({ sign, prompt, value, onType, height = 52, search, d
   focused?: Signal<boolean>; input?: RefObject<HTMLInputElement | null>; label?: string
 }) {
   const own = useRef<HTMLInputElement>(null), field = input ?? own, on = useSignal(false), typing = focused ?? on
-  return <div class="glass row" style={{ height, borderRadius: 99, gap: 10, paddingRight: value || done && typing.value ? 4 : 18, flex: 'none' }}>
+  return <div class="glass row" style={{ height, borderRadius: 99, gap: 10, paddingRight: value || done ? 4 : 18, flex: 'none' }}>
     <span class="m row" style={{ paddingLeft: 18, height: '100%' }} onClick={() => field.current!.focus()}><Sign name={sign} size={18} weight={1.7} /></span>
-    <input ref={field} class="grow" style={{ height: '100%', fontSize: 16 }} type="text" maxlength={1000} inputmode={search ? 'search' : 'text'} enterkeyhint={search ? 'search' : 'done'} aria-label={label ?? prompt} placeholder={prompt} value={value} autocomplete="off" {...(search ? plain : {})}
+    <input ref={field} class="grow" style={{ height: '100%', fontSize: 16 }} type="text" maxlength={noteLimit} inputmode={search ? 'search' : 'text'} enterkeyhint={search ? 'search' : 'done'} aria-label={label ?? prompt} placeholder={prompt} value={value} autocomplete="off" {...(search ? plain : {})}
       onInput={e => onType(typed(e))} onKeyDown={enter(() => {})} onFocus={() => { typing.value = true }} onBlur={() => { typing.value = false }} />
-    {value && <Button label="Clear" class="circle" style={{ width: 44, height: 44, flex: 'none' }} onPointerDown={(e: Event) => e.preventDefault()} onClick={() => onType('')}><span class="circle" style={{ width: 18, height: 18, background: 'var(--muted)', color: 'var(--background)' }}><Sign name="close" size={9} weight={2} /></span></Button>}
+    {value && <Button label="Clear" class={cx('circle', done && 'beside-tick', typing.value && 'on-now')} style={{ width: 44, height: 44, flex: 'none' }} onPointerDown={(e: Event) => e.preventDefault()} onClick={() => onType('')}><span class="circle" style={{ width: 18, height: 18, background: 'var(--muted)', color: 'var(--background)' }}><Sign name="close" size={9} weight={2} /></span></Button>}
     {done && <Button label="Finish note" class={cx('circle finish', typing.value && 'on-now')} tabIndex={typing.value ? 0 : -1} onClick={() => field.current!.blur()}><span class="circle on" style={{ width: 36, height: 36 }}><Tick size={16} /></span></Button>}
   </div>
 }
@@ -242,7 +242,7 @@ export function NameField({ value, onType, focus, onDone }: { value: string; onT
   const field = useRef<HTMLInputElement>(null)
   // Not on an iPhone: it would not open its keyboard for this, only for a tap.
   useEffect(() => { if (focus && !iPhone) field.current!.focus({ preventScroll: true }) }, [])
-  return <div class="glass" style={{ borderRadius: 99, width: '100%' }}><input ref={field} class="heading b" style={{ width: '100%', height: 50, padding: '0 18px' }} aria-label="Name" placeholder="Name" value={value} autocomplete="off" enterkeyhint="done" maxlength={60} onInput={e => onType(typed(e))} onKeyDown={enter(() => onDone?.())} /></div>
+  return <div class="glass" style={{ borderRadius: 99, width: '100%' }}><input ref={field} class="heading b" style={{ width: '100%', height: 50, padding: '0 18px' }} aria-label="Name" placeholder="Name" value={value} autocomplete="off" enterkeyhint="done" maxlength={nameLimit} onInput={e => onType(typed(e))} onKeyDown={enter(() => onDone?.())} /></div>
 }
 /** For a button used while typing. Else the keyboard goes first, the page moves, and the finger is no longer on the button. */
 export const keepTyping = (e: Event) => e.preventDefault()

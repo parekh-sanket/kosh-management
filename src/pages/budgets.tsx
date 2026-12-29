@@ -4,11 +4,11 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { addDays, addMonths, dayMonth, monthName, monthRange, shortDayTitle, startOfDay } from '../core/dates.ts'
 import { newFilter } from '../core/filter.ts'
-import { budgetIdeas, budgetPace, budgetsFor, buying, clashing, monthsOf, overallBudget, pastMonths, sharedWarnings, shortest, spentOf, upToHundred, usualFor, type Buying } from '../core/insights.ts'
+import { budgetIdeas, budgetPace, budgetsFor, buying, clashing, monthsOf, overallBudget, pastMonths, sharedWarnings, shortest, spentOf, togetherID, upToHundred, usualFor, type Buying } from '../core/insights.ts'
 import { amountIn, blockName, budgetRange, datesName, dayNumber, dayStart, endedAt, inForce, monthNumber, monthStart, nextChange, sameKind, stepAfter } from '../core/plan.ts'
-import { hexOf, newID, periodLimit, periods, periodTitle, type Budget, type Category, type Period } from '../core/model.ts'
+import { brief, hexOf, newID, periodLimit, periods, periodTitle, type Budget, type Category, type Period } from '../core/model.ts'
 import { floorRupee, money, shortMoney, typedFrom, typedPaise, typedShown, typedSum, whole } from '../core/money.ts'
-import { add, boxOf, calm, confirm, panel, present, question, settings, show, showExpenses, someone, store, who as shownPerson } from '../ui/app.ts'
+import { add, addFor, boxOf, calm, confirm, isAll, panel, present, question, settings, show, showExpenses, someone, store, who as shownPerson } from '../ui/app.ts'
 import { LimitChart } from '../charts/charts.tsx'
 import { DateDropdown, Dropdown, DropdownButton, menu, PanelTile, PersonPicker, pillStyle, PillWords } from '../ui/dropdown.tsx'
 import { farewell, Keypad } from '../ui/keypad.tsx'
@@ -36,7 +36,7 @@ function groupsOf(who: string | undefined): Group[] {
   })
 }
 
-/** Every budget as a glass, so one look tells what you have for what. "All" shows the ones for all people first, then each person's own. They are never added up. */
+/** Every budget as a glass, so one look tells what you have for what. "All" shows the ones for all people first, then each person's own. Without one for all, everyone's own monthly ones are added up. */
 export function Budgets() {
   const who = shownPerson(), groups = groupsOf(who), shared = sharedWarnings(store, who, settings.warnAt.value), ideas = budgetIdeas(store, who), page = useRef<HTMLDivElement>(null), now = Date.now(), pour = String(who), left = groups[0]?.main && budgetPace(store, groups[0].main).left
   const shown = useEnter(who)
@@ -69,9 +69,10 @@ function Other({ who, now }: { who: string | undefined; now: number }) {
   return <>{card('Coming up', later)}{card('Finished', over)}</>
 }
 function Glass({ budget: b, wide, pour, now }: { budget: Budget; wide?: boolean; pour: string; now: number }) {
-  const see = () => showExpenses(newFilter({ ...(b.person ? { person: b.person } : {}), ...(b.categoryID ? { categoryID: b.categoryID } : {}), ...(b.period !== 1 ? { when: 'custom', from: budgetRange(b, now).from } : {}) }))
-  const hold = useHold(500, el => menu(el, [{ name: 'Change', sign: 'sliders', run: () => editBudget(b) }, { name: 'See expenses', sign: 'lines', run: see }]))
-  return <Button data-key={b.id} data-land={wide} class="glass card" style={{ overflow: 'hidden', width: '100%', minWidth: 0 }} {...hold} onClick={() => editBudget(b)}><BudgetGlass budget={b} {...(wide ? { wide } : {})} pour={pour} now={now} /></Button>
+  // Everyone's own budgets added up cannot be changed here. A tap sets one for all instead.
+  const sum = b.id === togetherID, change = () => editBudget(sum ? {} : b), see = () => showExpenses(newFilter({ ...(b.person ? { person: b.person } : {}), ...(b.categoryID ? { categoryID: b.categoryID } : {}), ...(b.period !== 1 ? { when: 'custom', from: budgetRange(b, now).from } : {}) }))
+  const hold = useHold(500, el => menu(el, [{ name: sum ? 'Set one for All' : 'Change', sign: 'sliders', run: change }, { name: 'See expenses', sign: 'lines', run: see }]))
+  return <Button data-key={b.id} data-land={wide} class="glass card" style={{ overflow: 'hidden', width: '100%', minWidth: 0 }} {...hold} onClick={change}><BudgetGlass budget={b} {...(wide ? { wide } : {})} pour={pour} now={now} /></Button>
 }
 /** An empty glass, waiting for a limit on all spending. */
 const Start = ({ who }: { who: string | undefined }) => <Button class="glass card col center" style={{ minHeight: 168, gap: 10, alignItems: 'center', justifyContent: 'center' }} onClick={() => editBudget(who ? { person: who } : {})}>
@@ -174,7 +175,7 @@ function When({ budget: b, old, ends, from, until, paise, onFrom, onUntil, onDat
 /** Your last months against this limit, so the number is not a guess. */
 function Past({ budget: b, paise, at, onPick }: { budget: Budget; paise: number; at: number; onPick: (paise: number) => void }) {
   const months = pastMonths(store, b), all = months.slice(0, -1), from = all.findIndex(m => m.paise > 0), before = from < 0 ? [] : all.slice(from), limit = Math.trunc(paise / monthsOf(b)), over = before.filter(m => m.paise > limit).length, clash = clashing(store, b, paise, at)
-  const text = clash ? b.person ? `More than ${whole(clash.paise)}, the limit for All` : `Less than ${whole(clash.paise)}, the limit for ${store.name('people', clash.person!)}` : !before.length ? 'The limit starts from now' : !limit ? 'Tap a month to use its amount' : b.period > 1 ? `This is ${whole(limit)} for each month` : !b.period ? `As much as ${whole(limit)} in a whole month` : ''
+  const text = clash ? b.person ? `More than ${whole(clash.paise)}, the limit for All` : `Less than ${whole(clash.paise)}, the limit for ${brief(store.name('people', clash.person!))}` : !before.length ? 'The limit starts from now' : !limit ? 'Tap a month to use its amount' : b.period > 1 ? `This is ${whole(limit)} for each month` : !b.period ? `As much as ${whole(limit)} in a whole month` : ''
   // Without the second line the card is lower, and the room below it keeps the amount in its place while you type.
   return <div class="past" style={{ flex: 'none', paddingBottom: text ? 0 : 17 }}><Card>
     <div class="col" style={{ gap: 1 }}><span class="b one">{!before.length ? 'Nothing spent on this before' : !limit ? 'Your last months' : over ? `Over in ${over} of the last ${before.length} months` : 'Enough for every month before'}</span>
@@ -189,10 +190,10 @@ function Past({ budget: b, paise, at, onPick }: { budget: Budget; paise: number;
 function BuyCheck({ person: first, close }: { person: string | undefined; close: () => void }) {
   const [person, setPerson] = useState(first), [categoryID, setCategory] = useState<string>(), [text, setText] = useState(''), pill = useRef<HTMLSpanElement>(null), paise = typedPaise(text)
   const categories = person ? store.categoriesFor(person) : store.active('categories'), category = categories.find(c => c.id === categoryID), result = buying(store, paise, category?.id, person)
-  // An expense always belongs to one person. For all, that is the one Home shows, or else whoever has the most room.
+  // An expense always belongs to one person, so for all it asks who.
   const bought = (c: Category) => {
-    const owner = person ?? [someone()].find(id => store.belongs(c, id)) ?? buying(store, paise, c.id, undefined).people[0]?.person.id ?? store.active('people').find(p => store.belongs(c, p.id))?.id ?? store.usable('people')
-    close(); add(c.id, owner, { paise })
+    close()
+    if (person) { if (isAll()) show(person); add(c.id, person, { paise }) } else if (isAll() || store.active('people').length > 1) addFor(c.id, { paise }); else add(c.id, someone(), { paise })
   }
   /** With `finishing`, "Bought" was tapped without a category, so choosing one goes on to the amount page. */
   const tiles = (finishing: boolean, done: () => void) => {

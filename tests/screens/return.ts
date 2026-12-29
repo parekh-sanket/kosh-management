@@ -22,6 +22,16 @@ await step(p, 'everything is gone', async () => {
   ok('no warning without expenses', !await dot()); ok('empty', !/₹\s*250/.test(await text())); await p.tap('Used Kosh before?', 900); await p.tap('Continue with Google', 2000); await p.tap('Close', 800); ok('back after signing in', /₹\s*250/.test(await text()), (await text()).slice(0, 200))
   await p.reload(); await p.wait(700); ok('and stored on the phone again', /₹\s*250/.test(await text()))
 })
+await step(p, 'an expense before signing in, and slow internet', async () => {
+  // On the first phone Cash was removed and there was a limit; then the app was deleted and added again.
+  const app = (code: string) => p.run(`import('/src/ui/app.ts').then(async a=>{const s=a.store;${code}})`); await app("s.saveBudget({id:'LIMIT',paise:2500000,period:1,person:'me'});s.removeItem('categories',s.data.categories.find(c=>c.name==='Fun'));await s.settled()"); await p.wait(3500)
+  const forget = async () => { await wipe(['expenses', 'expenses-sync']); await p.run('localStorage.clear();sessionStorage.clear()'); await p.reload(); await p.wait(1200) }
+  const slow = (latency: number) => p.send('Network.emulateNetworkConditions', { offline: false, latency, downloadThroughput: -1, uploadThroughput: -1 })
+  await forget(); await p.tap('Used Kosh before?', 900); await slow(2500); await p.tap('Continue with Google', 500); await p.tap('Close', 700); ok('Home says the expenses are coming', /Getting your expenses/.test(await text()), (await text()).slice(0, 300)); await p.snap(S + 'coming.png')
+  await p.wait(8500); ok('then they are there, and it is gone', /₹\s*250/.test(await text()) && !/Getting your expenses/.test(await text()), (await text()).slice(0, 300)); await slow(0)
+  await forget(); await p.tap('Food', 700); for (const k of '40') await p.tap(k, 60); await p.tap('Done', 5500); await p.tap('Settings', 700); await p.tap('Google account', 800); await p.tap('Continue with Google', 3500); await p.tap('Close', 800)
+  ok('both the old and the new one count', await app("return s.spentOn({person:'me'})") === 29000, await app("return s.spentOn({person:'me'})")); ok('the limit is back, and what was removed stays away', await app("return s.data.budgets.length===1&&s.data.budgets[0].paise===2500000&&!s.active('categories').some(c=>c.name==='Fun')")); await p.snap(S + 'back.png')
+})
 await step(p, 'never signed in', async () => {
   await wipe(['expenses', 'expenses-sync']); await p.run('localStorage.clear();sessionStorage.clear()'); await p.reload(); await p.wait(1000)
   await p.tap('Food', 700); await p.tap('9', 60); await p.tap('Done', 900); ok('warns after the first expense', await dot()); await p.wait(5500); await p.tap('Settings', 700); { const t = await text(); ok('Settings says it first', t.includes('No copy online yet') && t.indexOf('No copy online yet') < t.indexOf('Appearance')) }; await p.snap(S + 'unsafe-settings.png')
@@ -31,7 +41,7 @@ await step(p, 'inside the app, like on an iPhone', async () => {
   await p.run("sessionStorage.setItem('nobody','1')"); await p.reload(); await p.wait(800)
   const enter = async () => { await p.tap('Settings', 700); await p.tap('Google account', 800); await p.tap('Continue with Google', 2500) }
   await enter(); ok('cancelled: just goes on', !/Could not|Signed in/.test(await text()) && await dot())
-  await p.run("sessionStorage.removeItem('nobody')"); await enter(); ok('signed in after coming back', /Signed in/.test(await text()) && /₹\s*259/.test(await text()), (await text()).slice(-400)); await p.tap('OK', 600); await p.wait(1500)
+  await p.run("sessionStorage.removeItem('nobody')"); await enter(); ok('signed in after coming back', /Signed in/.test(await text()) && /₹\s*299/.test(await text()), (await text()).slice(-400)); await p.tap('OK', 600); await p.wait(1500)
   ok('nothing left in the address', await p.run('location.hash') === ''); ok('no warning any more', !await dot()); await p.reload(); await p.wait(1500); ok('says it only once', !/Signed in/.test(await text()))
 })
 await step(p, 'signed in on top of the app', async () => {

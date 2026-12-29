@@ -34,16 +34,17 @@ export function stretch(el: HTMLElement | null, change: () => void) {
   if (Math.abs(el.offsetHeight - old) > 1) el.animate([{ height: `${old}px`, overflow: 'hidden' }, { height: `${el.offsetHeight}px`, overflow: 'hidden' }], moves(260)).id = 'stretch'
 }
 /** Glides from an old place to where it is now, on top of any other movement it is in. */
-const glideFrom = (el: HTMLElement, y: number) => {
+const glideFrom = (el: HTMLElement, y: number, time: KeyframeAnimationOptions = moves(220)) => {
   const by = y - boxOf(el).y
-  if (Math.abs(by) >= 1 && !still()) el.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { ...moves(220), composite: 'add' }).id = 'glide'
+  if (Math.abs(by) >= 1 && !still()) el.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { ...time, composite: 'add' }).id = 'glide'
 }
 const stop = (el: HTMLElement) => { for (const a of el.getAnimations()) if (a.id === 'glide') a.cancel() }
 /** What is marked with data-low makes room for the keyboard, and glides there from wherever it is right now. */
 export function glide(change: () => void) {
   const all = [...root().querySelectorAll<HTMLElement>('[data-low]')].filter(el => !el.parentElement!.closest('[data-low]')).map(el => ({ el, y: boxOf(el).y }))
   change()
-  for (const { el, y } of all) { stop(el); glideFrom(el, y) }
+  // As long as the keyboard of an iPhone takes, and in the same way, so they move as one.
+  for (const { el, y } of all) { stop(el); glideFrom(el, y, { duration: pause(250), easing: 'cubic-bezier(.38, .7, .125, 1)' }) }
 }
 /** The same for one thing that gets another place because `key` changes. */
 export function useGlide<K>(ref: { current: HTMLElement | null }, key: K) {

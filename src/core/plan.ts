@@ -36,6 +36,12 @@ export function withAmount(b: Budget, isNew: boolean, from: number, until: numbe
   return { ...rest, paise: kept.paise, ...(steps.length === 1 && steps[0]!.from === 0 ? {} : { amounts: steps }) }
 }
 
+/** The old one until this month, and the new one from then on. */
+export function continued(old: Budget, fresh: Budget, month: number): Budget {
+  const now = withAmount(old, false, month, undefined, amountIn(fresh, month)) ?? old
+  return stepsOf(fresh).filter(s => s.from > month).reduce((b, s) => withAmount(b, false, s.from, undefined, s.paise) ?? b, now)
+}
+
 /** The next time something changes: it starts, gets another amount, or (0) ends. */
 export function nextChange(b: Budget, now: number): { at: number; paise: number } | undefined {
   if (!b.period) return dayStart(b.first!) > now ? { at: dayStart(b.first!), paise: b.paise } : undefined

@@ -1,9 +1,10 @@
 import { follow } from '../core/filter.ts'
 import { sameDay } from '../core/dates.ts'
-import { closeLayer, closePanel, covered, demo, entry, filter, iPhone, layers, panel, question, root, settings, space, store } from './app.ts'
+import { closeLayer, closePanel, covered, demo, filter, iPhone, layers, panel, question, root, settings, space, store } from './app.ts'
 import { glide } from './flow.ts'
 import { safeTop } from './overlays.tsx'
 import { isDark } from './theme.ts'
+import { keepNew } from './updates.ts'
 
 // Everything between the app and the phone it runs on: its size, its keyboard, light or dark, and coming and going.
 
@@ -100,23 +101,6 @@ export function startPhone() {
   // Asks the phone to never clean this up by itself.
   void navigator.storage?.persist?.().catch(() => false)
   // Keeps the app itself on the phone, so it opens without internet.
-  if (import.meta.env.PROD && 'serviceWorker' in navigator) void keepNew().catch(e => store.log('problem', `Offline copy: ${e}`))
+  void keepNew().catch(e => store.log('problem', `Offline copy: ${e}`))
   if (demo !== null) document.title = 'Kosh Management (demo)'
-}
-
-/** How long you have to be away before a new version takes over when you come back, in milliseconds. */
-const away = 5 * 60_000
-/** Looks for a new version when the app opens and when you come back to it. It is fetched in the background, and shows the next time
-    the app opens, or when you come back after a while and nothing is open. Never while the app goes away: an iPhone stops
-    everything then, also halfway, and you would come back to an empty screen. Your expenses are not part of it. */
-async function keepNew() {
-  const worker = navigator.serviceWorker, had = !!worker.controller, app = await worker.register('./sw.js')
-  let asked = Date.now(), ready = false, left = 0
-  worker.addEventListener('controllerchange', () => { ready = had })
-  setTimeout(() => { void worker.ready.then(w => w.active?.postMessage('check')) }, 3_000)
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { left = Date.now(); return }
-    if (ready && Date.now() - left > away && !entry.value && !layers.value.length && !question.value) { store.log('update', 'A new version of the app'); void store.settled().then(() => location.reload()); return }
-    if (Date.now() - asked > 60_000) { asked = Date.now(); app.update().catch(() => { /* No internet. */ }) }
-  })
 }

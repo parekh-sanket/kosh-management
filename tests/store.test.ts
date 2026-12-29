@@ -7,7 +7,8 @@ import { filterQuery, filterTitle, follow, moved, newFilter, tidy } from '../src
 import * as i from '../src/core/insights.ts'
 import { newID, type Expense } from '../src/core/model.ts'
 import { money, press, typedFrom, typedPaise, typedShown, typedSum } from '../src/core/money.ts'
-import { Store } from '../src/core/store.ts'
+import { dueReview, hasReview, monthReview } from '../src/core/review.ts'
+import { localDay, Store } from '../src/core/store.ts'
 
 const type = (keys: string) => [...keys].reduce(press, '')
 async function open() { const disk = new MemoryDisk(), store = new Store(disk); await store.load(); return { disk, store } }
@@ -147,3 +148,63 @@ test('years of expenses: adding stays quick, and all counts agree with a slow re
   void disk
 })
 const Disk = (store: Store) => { store['disk'] = { ...store['disk'], save: async () => {}, log() {} } as never; return () => store.save(spend(store, 40)) }
+
+test('removing the old activity log keeps the last 7 days, and every expense', async () => {
+  const { store, disk } = await open(), spent = store.spentOn({}), today = Date.now()
+  const line = (days: number) => `${localDay(addDays(today, -days))} 10:00:00 add     ${days}`
+  disk.lines = [40, 8, 7, 6, 1, 0].map(line); await store.trimLog()
+  assert.deepEqual(disk.lines, [6, 1, 0].map(line)); assert.equal(store.spentOn({}), spent)
+  await store.trimLog(); assert.equal(disk.lines.length, 3)
+  disk.lines = [line(9)]; await store.trimLog(); assert.deepEqual(disk.lines, [])
+})
+
+test('the review of a month adds up, and leaves out what it cannot know', async () => {
+  const { store } = await open(), [food, travel, fun] = store.data.categories.map(c => c.id), at = (m: number, d: number) => new Date(2026, m, d, 12).getTime(), now = at(11, 2)
+  assert.equal(monthReview(store, at(10, 1), 'me', now).total, 0); assert.deepEqual(monthReview(store, at(10, 1), 'me', now).top, [])
+  for (let d = 1; d <= 30; d++) store.save(spend(store, d % 7 ? 100 : 300, { date: at(10, d), categoryID: food!, note: d % 7 ? 'Chai' : 'Dinner' }))
+  let r = monthReview(store, at(10, 1), 'me', now)
+  assert.equal(r.usual, undefined); assert.equal(r.up, undefined); assert.equal(r.next?.above, false)
+  // October: less food, more travel.
+  for (let d = 1; d <= 31; d++) store.save(spend(store, 50, { date: at(9, d), categoryID: food! }))
+  store.save(spend(store, 5000, { date: at(9, 9), categoryID: travel! })); store.save(spend(store, 900, { date: at(10, 9), categoryID: travel! })); store.save(spend(store, 7000, { date: at(10, 9), person: 'wife', categoryID: fun! }))
+  r = monthReview(store, at(10, 1), 'me', now)
+  const total = 26 * 100 + 4 * 300 + 900
+  assert.equal(r.total, total * 100); assert.equal(r.total, r.days.reduce((a, b) => a + b, 0)); assert.equal(r.usual, (31 * 50 + 5000) * 100)
+  assert.deepEqual(r.top.map(t => [t.id, t.paise]), [[food, 3800_00], [travel, 900_00]])
+  assert.deepEqual([r.up?.id, r.up?.more, r.down?.id, r.down?.more], [food, 2250_00, travel, -4100_00]); assert.deepEqual([r.good?.id, r.good?.paise, r.good?.kept], [travel, 4100_00, false])
+  assert.deepEqual([r.next?.id, r.next?.paise, r.next?.above], [food, 2250_00, true]); assert.deepEqual(r.note, { note: 'Chai', paise: 2600_00 })
+  // A late one is counted, and All has everyone.
+  store.save(spend(store, 40, { date: at(10, 30), categoryID: food! })); assert.equal(monthReview(store, at(10, 1), 'me', now).total, (total + 40) * 100); assert.equal(monthReview(store, at(10, 1), undefined, now).total, (total + 7040) * 100)
+  store.saveBudget({ id: newID(), paise: 6000_00, period: 1, person: 'me' }); r = monthReview(store, at(10, 1), 'me', now); if (r.limit) assert.equal(r.good?.paise, 6000_00 - r.total)
+  const month = new Date(2026, 10, 1).getTime()
+  assert.equal(dueReview(store, undefined, 3, 'me', now), month); assert.equal(dueReview(store, undefined, 0, 'me', now), undefined); assert.equal(dueReview(store, undefined, 3, 'home', now), undefined); assert.equal(dueReview(store, undefined, 3, 'me', at(11, 6)), undefined)
+  assert.equal(dueReview(store, { month, times: 3, at: 0 }, 3, 'me', now), undefined); assert.equal(dueReview(store, { month, times: 3, at: 0 }, 99, 'me', now), month); assert.equal(dueReview(store, { month: 0, times: 3, at: 0 }, 3, 'me', now), month)
+})
+
+test('a slow recount of the review agrees, for random months, and nothing is changed by it', async () => {
+  let seed = 7; const any = (n: number) => (seed = (seed * 48271) % 2147483647) % n
+  const { disk, store } = await open(), people = store.data.people.map(p => p.id), categories = store.data.categories.map(c => c.id), start = new Date(2027, 0, 1).getTime()
+  for (let n = 0; n < 900; n++) { const m = any(15), last = new Date(2027, m + 1, 0).getDate(); store.save(spend(store, 0, { paise: 1 + any(900_000), date: new Date(2027, m, 1 + any(last), any(24), any(60)).getTime(), person: people[any(people.length)]!, categoryID: categories[any(categories.length)]!, note: ['', 'Chai', 'Milk', 'Taxi'][any(4)]! })) }
+  await store.settled(); const before = JSON.stringify([store.table.all, store.data]), kept = JSON.stringify(disk.saved), now = new Date(2028, 3, 2).getTime()
+  for (let m = 0; m < 15; m++) for (const person of [...people, undefined]) {
+    const month = addMonths(start, m), r = monthReview(store, month, person, now), mine = (at: number) => store.table.all.filter(e => (!person || e.person === person) && e.date >= addMonths(start, at) && e.date < addMonths(start, at + 1)), all = mine(m), sum = (list: { paise: number }[]) => list.reduce((s, e) => s + e.paise, 0)
+    assert.equal(r.total, sum(all)); assert.equal(r.days.length, new Date(2027, m + 1, 0).getDate()); r.days.forEach((paise, d) => assert.equal(paise, sum(all.filter(e => new Date(e.date).getDate() === d + 1))))
+    const by = categories.map(id => sum(all.filter(e => e.categoryID === id))).sort((a, b) => b - a); assert.deepEqual(r.top.map(t => t.paise), by.filter(Boolean).slice(0, 3)); for (const t of r.top) assert.equal(t.paise, sum(all.filter(e => e.categoryID === t.id)))
+    const back = [1, 2, 3].filter(b => m - b >= 0); if (m > 3) assert.equal(r.usual, Math.round(back.reduce((s, b) => s + sum(mine(m - b)), 0) / back.length)); if (!m) assert.equal(r.usual, undefined)
+    for (const d of [r.up, r.down]) if (d && m > 3) assert.equal(d.more, sum(all.filter(e => e.categoryID === d.id)) - Math.round(back.reduce((s, b) => s + sum(mine(m - b).filter(e => e.categoryID === d.id)), 0) / back.length))
+    if (r.weekday) { const first = new Date(2027, m, 1).getDay(), of = (day: number) => { const own = r.days.filter((_, i) => (first + i) % 7 === day); return own.reduce((a, b) => a + b, 0) / own.length }; assert.ok([0, 1, 2, 3, 4, 5, 6].every(d => of(d) <= r.weekday!.paise + 1)) }
+    if (r.note) { const notes = ['Chai', 'Milk', 'Taxi'].map(n => sum(all.filter(e => e.note === n))); assert.equal(r.note.paise, Math.max(...notes)) }
+  }
+  await store.settled(); assert.equal(JSON.stringify([store.table.all, store.data]), before); assert.equal(JSON.stringify(disk.saved), kept)
+  // January looks back at December, and March at a February with 29 days.
+  assert.equal(dueReview(store, undefined, 3, undefined, new Date(2028, 0, 1, 0, 1).getTime()), new Date(2027, 11, 1).getTime()); assert.equal(monthReview(store, dueReview(store, undefined, 3, undefined, new Date(2028, 2, 5, 23, 59).getTime())!).days.length, 29)
+})
+
+test('a month without spending has a review too, but only for who spent before', async () => {
+  const { store } = await open(), at = (m: number, d: number) => new Date(2026, m, d, 12).getTime(), now = at(11, 2), due = (person?: string, when = now) => dueReview(store, undefined, 3, person, when)
+  assert.equal(due(), undefined); store.save(spend(store, 50, { date: at(11, 1) })); assert.equal(due('me'), undefined)
+  store.save(spend(store, 900, { date: at(8, 1) })); assert.equal(due('me'), at(10, 1) - 12 * 3_600_000); assert.equal(due(), due('me')); assert.equal(due('wife'), undefined)
+  const r = monthReview(store, at(10, 1), 'me', now); assert.deepEqual([r.total, r.top, r.next, r.note, r.weekday], [0, [], undefined, undefined, undefined]); assert.equal(r.usual, 450_00)
+  // Three months later it is quiet, and so is a month from before the first expense.
+  store.delete(store.table.all.find(e => e.date === at(11, 1))!); assert.ok(due('me', new Date(2027, 0, 2).getTime())); assert.equal(due('me', new Date(2027, 1, 2).getTime()), undefined); assert.equal(hasReview(store, at(7, 1), 'me'), false)
+})

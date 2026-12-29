@@ -1,4 +1,4 @@
-import { ok, openPhone, S, step, U } from './lib.ts'
+import { ok, openPhone, S, scroll, step, U } from './lib.ts'
 // What a finger does: a keyboard over the page, holding and letting go in every way, deleting, and digits that roll.
 const p = await openPhone(U + '?demo=6')
 const places = () => p.run<Record<string, string>>("Object.fromEntries([...document.querySelectorAll('#app>.fill .place')].map(e=>{const r=e.getBoundingClientRect();return [e.dataset.key,Math.round(r.x)+','+Math.round(r.y)]}))")
@@ -56,7 +56,7 @@ await step(p, 'delete category', async () => {
   ok('it is swiped away', seen > 3, seen); ok('gone, and no picture left', !(key in after) && !await p.run("document.querySelectorAll('.leaving').length")); ok('no gap and nothing on top of another', new Set(Object.values(after)).size === Object.keys(after).length)
 })
 await step(p, 'delete in settings', async () => {
-  await p.tap('Settings', 700); await p.tap('Categories', 700); const row = "css:.sheet .place", n = () => p.run<number>("document.querySelectorAll('.sheet .place').length"), first = await n(), at = await p.find(row)
+  await p.tap('Settings', 700); await scroll(p, 900); await p.wait(250); await p.tap('Categories', 700); const row = "css:.sheet .place", n = () => p.run<number>("document.querySelectorAll('.sheet .place').length"), first = await n(), at = await p.find(row)
   await p.drag(at, -140, 0); await p.tap('Remove', 400); await p.tap('Remove', 120); ok('swiped away there too', await p.run("document.querySelectorAll('.leaving').length") === 1); await p.snap(`${S}touch-settings.png`); await p.wait(900)
   const tops = await p.run<number[]>("[...document.querySelectorAll('.sheet .place')].map(e=>Math.round(e.getBoundingClientRect().top)).sort((a,b)=>a-b)"); ok('one row less, evenly spaced', await n() === first - 1 && tops.every((t, i) => !i || Math.abs(t - tops[i - 1]! - 63) < 2), tops)
   await p.run("document.querySelector('.shade').click()"); await p.wait(800)
@@ -64,7 +64,7 @@ await step(p, 'delete in settings', async () => {
 await step(p, 'delete expense', async () => {
   await p.tap('History', 700); const keys = () => p.run<string[]>("[...document.querySelectorAll('.swipe')].map(e=>e.dataset.key)"), before = await keys()
   await p.drag('css:.swipe', -160, 0); await p.tap('Delete', 400); await p.tap('Delete', 150); ok('the line is swiped away', await p.run("document.querySelectorAll('.leaving').length") === 1); await p.snap(`${S}touch-history.png`); await p.wait(900)
-  const after = await keys(); ok('exactly one is gone', before.filter(k => !after.includes(k)).length === 1); await p.tap('Undo', 700); ok('Undo brings it back', (await keys()).includes(before.find(k => !after.includes(k))!))
-  await p.drag('css:.swipe', -160, 0); await p.tap('Delete', 400); await p.tap('Cancel', 400); ok('Cancel deletes nothing', (await keys()).length === before.length)
+  const after = await keys(); ok('exactly one is gone', before.filter(k => !after.includes(k)).length === 1)
+  await p.drag('css:.swipe', -160, 0); await p.tap('Delete', 400); await p.tap('Cancel', 400); ok('Cancel deletes nothing', (await keys()).length === after.length)
 })
 console.log('T problems:', p.problems); await p.close(); process.exit()

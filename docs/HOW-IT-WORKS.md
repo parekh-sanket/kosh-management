@@ -19,7 +19,7 @@
 - A change shows at once and is stored straight after. If storing fails, the app shows what is really there and says so.
 - There is a copy of everything for each of the last 7 days the app was used.
 - Amounts are whole numbers of paise, so nothing is lost to rounding.
-- A service worker (`src/ui/sw.js`, completed by `vite.config.ts`) keeps the app itself on the phone, so opening never waits for the internet. Files the phone cleaned up are fetched again in the background. A new version is also fetched in the background, and shows at the next opening, or when you come back after 5 minutes or more with nothing open.
+- A service worker (`src/ui/sw.js`, completed by `vite.config.ts`) keeps the app itself on the phone, so opening never waits for the internet. Files the phone cleaned up are fetched again in the background. A new version is also fetched in the background, and shows at the next opening, or after **Update now** in Settings.
 
 ## The copy online
 
@@ -56,6 +56,7 @@ Did you find a security problem? Please do not put the details in a public issue
 
 | Command | What it tests |
 |---|---|
+| `npm run ready` | Everything that belongs to the files you changed |
 | `npm test` | Saving, undo, budgets, backups, sync, and what happens when something goes wrong |
 | `SEEDS=400 npm test` | The same, with hundreds of random changes on several phones |
 | `npm run screens` | The real app with real touches |
@@ -64,6 +65,7 @@ Did you find a security problem? Please do not put the details in a public issue
 | `node tests/screens/touch.ts`, `touch2.ts` | The keyboard over the page, holding, deleting, and typing amounts |
 | `node tests/screens/keyboard.ts` | The page stays as it is while the keyboard slides over it, frame by frame |
 | `node tests/screens/stays.ts` | The person you chose stays: after Done, after another app, after closing Kosh |
+| `node tests/screens/all.ts` | All on Home: the totals, the budgets added up, and that nothing is saved there |
 | `node tests/screens/twice.ts` | Double taps, second fingers, and tapping while typing |
 | `node tests/screens/saving.ts` | What happens after Done, from every page |
 | `node tests/screens/closing.ts` | Closing in one piece, and opening something right after |

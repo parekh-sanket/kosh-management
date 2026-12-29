@@ -20,7 +20,8 @@ await step(p, 'chosen on the add page', async () => {
 })
 await step(p, 'All', async () => {
   await choose('All'); await p.tap('History', 600); await p.tap('css:.swipe button', 800); await p.tap('Close', 700); ok('All stays after looking at an expense', (await now())[1])
-  await p.reload(); await p.wait(600); ok('and after opening again', (await now())[1])
+  await leave(true); await p.wait(200); await leave(false); await p.wait(300); ok('and after another app', (await now())[1])
+  await choose('Wife'); await p.wait(200); await choose('All'); await p.wait(200); await p.reload(); await p.wait(600); ok('Kosh never opens with All, but with the last person', await people() === '["Wife",false]', await people())
   await p.run("localStorage.setItem('expenses-demo6.chosen','[\"nobody\",false]')"); await p.reload(); await p.wait(600); ok('someone who is not there any more: the first one', (await now())[0] === 'Me', await people())
   await p.run("localStorage.setItem('expenses-demo6.chosen','{oops')"); await p.reload(); await p.wait(600); ok('and it opens with a broken choice', (await now())[0] === 'Me', await people())
 })

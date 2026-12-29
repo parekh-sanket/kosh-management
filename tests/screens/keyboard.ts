@@ -25,6 +25,19 @@ for (const [name, height] of [['a keyboard as high as the keypad', 516], ['a key
   }
   await key('6'); ok(`${name}: and types`, /56/.test(await p.run("document.querySelector('[role=dialog] [aria-label^=\"₹\"]').ariaLabel"))); await p.tap('Close', 700)
 })
+await step(p, 'the tick', async () => {
+  await p.tap('Food', 800); await p.wait(300)
+  const look = (ms: number) => p.run(`(()=>{window.parts=[];const t=performance.now(),go=()=>{const i=document.querySelector('[role=dialog] input[aria-label="Add a note"]'),f=i.parentElement,k=f.querySelector('.finish'),r=e=>e.getBoundingClientRect(),a=r(f),b=r(i),c=r(k);parts.push([b.x-a.x,b.width,Math.round((c.x+c.width/2-a.x)*10)/10,+getComputedStyle(k).opacity,c.width]);if(performance.now()-t<${ms})requestAnimationFrame(go)};go()})()`)
+  for (const [name, act] of [['comes', () => p.tap('Add a note', 60)], ['goes', () => p.run('document.activeElement.blur()')]] as const) {
+    await look(700); await act(); await see(name === 'comes' ? 471 : 852); await p.wait(800); const f = await p.run<number[][]>('parts'), of = (i: number) => f.map(x => x[i]!)
+    ok(`the tick ${name}: the field keeps its place and width`, far(of(0)) < .5 && far(of(1)) < .5, [far(of(0)), far(of(1))]); ok(`the tick ${name}: it stays in its place`, far(of(2)) < .5, far(of(2)))
+    const o = of(3), up = o.slice(1).every((v, i) => name === 'comes' ? v >= o[i]! - .001 : v <= o[i]! + .001); ok(`the tick ${name}: softly, in one go`, up && o.some(v => v > .05 && v < .95), o)
+  }
+  await p.tap('Add a note', 60); await see(471); await p.type('tea'); await p.wait(500)
+  const x = () => p.run<number[]>("(()=>{const f=document.querySelector('[role=dialog] input[aria-label=\"Add a note\"]').parentElement.getBoundingClientRect(),c=document.querySelector('[role=dialog] button[aria-label=Clear]').getBoundingClientRect(),k=document.querySelector('.finish').getBoundingClientRect();return [f.right-c.right,k.left-c.right]})()")
+  ok('clearing is beside the tick while typing', (await x())[1]! >= 0, await x()); await p.tap('Finish note', 60); await see(852); await p.wait(600); ok('and at the end afterwards', Math.abs((await x())[0]! - 5) < 3, await x()); await p.snap(`${S}keyboard-tick.png`)
+  await p.tap('Clear', 200); ok('it clears', await p.run("document.querySelector('[role=dialog] input[aria-label=\"Add a note\"]').value") === ''); await p.tap('Close', 700)
+})
 await step(p, 'pop-ups', async () => {
   await p.run("[...document.querySelectorAll('button')].find(b=>b.ariaLabel==='Add a category').click()"); await p.wait(700); await p.tap('New category', 900)
   for (const at of ['input[aria-label=Name]', 'input[aria-label^="Search icons"]']) {

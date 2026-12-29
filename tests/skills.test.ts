@@ -3,6 +3,7 @@ import assert from 'node:assert'
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { every, testsFor } from './which.ts'
 
 const dir = '.claude/skills', names = readdirSync(dir).filter(f => !f.startsWith('.')), read = (f: string) => readFileSync(f, 'utf8')
 const pages = names.flatMap(n => [`${dir}/${n}/SKILL.md`, ...(existsSync(`${dir}/${n}/references`) ? readdirSync(`${dir}/${n}/references`).map(f => `${dir}/${n}/references/${f}`) : [])])
@@ -21,6 +22,17 @@ test('files and names in the skills exist', () => {
     for (const [, command] of read(page).matchAll(/npm run ([\w-]+)/g)) assert(JSON.parse(read('package.json')).scripts[command!], `${page}: npm run ${command}`)
     for (const [, file] of read(page).matchAll(/node (tests\/\S+\.ts)/g)) assert(existsSync(file!), `${page}: ${file}`)
   }
+})
+test('every screen test belongs to some files, and every page can be reached', () => {
+  const own = readdirSync('tests/screens').map(f => f.replace('.ts', '')).filter(f => f !== 'lib'), known = new Set(every.map(t => t.split(' ')[0]!))
+  assert.deepEqual([...known].sort(), own.sort()); assert.deepEqual(testsFor(['README.md']), []); assert(testsFor(['src/pages/budgets.tsx']).includes('budgets2')); assert.deepEqual(testsFor(['tests/screens/names.ts']), ['names']); assert.equal(testsFor(['tests/phone.ts']).length, every.length)
+  for (const page of pages.filter(p => p.includes('/references/'))) assert(read(page.replace(/references\/.*/, 'SKILL.md')).includes(page.split('/').slice(-2).join('/')), `${page} is not named in its skill`)
+  for (const [, skill] of pages.map(read).join('').matchAll(/skills? `(kosh-[a-z]+)`/g)) assert(names.includes(skill!), skill)
+})
+test('what the movement page names is there', () => {
+  let count = 0
+  for (const line of read(`${dir}/kosh-design/references/motion.md`).split('\n')) { const [, , use, file] = line.split('|').map(c => c.trim()); for (const [, name] of (use && /^`src\//.test(file ?? '') ? use : '').matchAll(/`(\w+)(?=[(`])/g)) if (!['roll', 'out'].includes(name!)) { count++; assert(new RegExp(`\\b${name}\\b`).test(read(/`([^`]+)`/.exec(file!)![1]!)), `${name}: ${file}`) } }
+  assert(count > 10, String(count))
 })
 test('components are where the list says', () => {
   const list = read(`${dir}/kosh-design/references/components.md`); let count = 0, where = ''

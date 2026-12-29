@@ -6,7 +6,10 @@ import { demo, entry, filter, screen, store, who } from './ui/app.ts'
 import { Ask, IslandNotice, OpenDropdown, Sheets } from './ui/overlays.tsx'
 import { Glow } from './ui/parts.tsx'
 import { startAccount } from './online/account.ts'
+import { still } from './ui/motion.ts'
 import { startPhone } from './ui/phone.ts'
+import { startReview } from './ui/review.ts'
+import { MonthReview } from './pages/review.tsx'
 import { hexOf } from './core/model.ts'
 import { prepareGlow } from './ui/theme.ts'
 import { TabBar } from './ui/tabbar.tsx'
@@ -27,7 +30,7 @@ function App() {
     {/* Not `inert` while the add page is open: Chrome sometimes leaves what has moved in here switched off afterwards, and then no tap
         works. That page covers all of this, so only the keyboard of a computer has to be kept out. */}
     <div class="fill" style={{ isolation: 'isolate' }} aria-hidden={!!entry.value} onFocusCapture={e => { if (entry.value) (e.target as HTMLElement).blur() }}><Glow /><div ref={front} class="fill"><Page /></div><TabBar /></div>
-    <EntryHost /><Sheets /><OpenDropdown /><Ask /><IslandNotice />
+    <EntryHost /><MonthReview /><Sheets /><OpenDropdown /><Ask /><IslandNotice />
   </>
 }
 
@@ -44,8 +47,11 @@ try { sessionStorage.removeItem(again) } catch { /* Nothing was kept. */ }
 const looks = document.querySelector<HTMLLinkElement>('link[rel=stylesheet]')
 if (looks && !looks.sheet) await new Promise(ok => { looks.onload = looks.onerror = ok })
 startAccount()
+startReview()
 render(<App />, document.getElementById('app')!)
-document.getElementById('wait')?.remove()
+// The app is ready, so nothing plays to its end: the picture is gone in a moment, and the app below it can already be used.
+const wait = document.getElementById('wait')
+if (wait) { wait.style.pointerEvents = 'none'; if (still()) wait.remove(); else wait.animate({ opacity: [1, 0] }, { duration: 110, easing: 'linear', fill: 'forwards' }).finished.finally(() => wait.remove()) }
 // In the activity log, to see what was slow if it ever is.
 requestAnimationFrame(() => { const page = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined, ms = Math.round; store.log('open', `Shown after ${ms(performance.now())} ms: page ${ms(page?.responseEnd ?? 0)}, app ${ms(began)}, data ${ms(read - began)}`) })
 prepareGlow([...new Set(store.active('categories').map(hexOf))])

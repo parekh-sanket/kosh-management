@@ -102,6 +102,10 @@ export interface CategoryTotal { id: string; paise: number; count: number; share
 export interface NoteHint { text: string; other?: string }
 export interface NoteTotal { note: string; categoryID: string; paise: number }
 
+/** The most letters for a new name or note. Longer ones, from before or from a backup, stay as they are. */
+export const nameLimit = 24, noteLimit = 120
+/** A name inside a sentence or a question, where three dots at the end of a line cannot help. */
+export const brief = (name: string) => shortened(name, nameLimit)
 /** "Dinner with everyone from…": at most this many letters, ending after a whole word when one is near. */
 export function shortened(text: string, most: number) {
   const all = [...text]

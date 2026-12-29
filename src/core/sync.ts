@@ -1,4 +1,5 @@
-import { goodBudget, sameBudget } from './plan.ts'
+import { monthRange } from './dates.ts'
+import { continued, goodBudget, monthNumber, sameBudget } from './plan.ts'
 import { freshLists, type Budget, type Category, type Choice, type Expense, type Lists } from './model.ts'
 import type { Deletion, Times } from './disk.ts'
 import type { Store } from './store.ts'
@@ -135,6 +136,12 @@ async function take(store: Store, cloud: Cloud, state: SyncState, docs: Doc[], f
       now1.set(mine.id, twin.id); remove(kind, mine.id)
     }
   }
+  // What every phone starts with, but is not online, was removed there before the first copy. If it is not used here either, it stays away.
+  if (first && !clean && (['people', 'payments', 'categories'] as const).every(k => docs.some(d => !d.gone && split(d.key).kind === k))) {
+    const online = new Set(docs.map(d => d.key)), standard = freshLists(), used = new Set([...store.table.all.flatMap(r => [r.categoryID, r.person, r.payment]), ...lists.budgets.flatMap(b => [b.categoryID, b.person]), ...lists.categories.flatMap(c => c.people)])
+    for (const kind of ['people', 'payments', 'categories'] as const) for (const { id } of standard[kind]) if (!online.has(keyOf(kind, id)) && !used.has(id) && (store.times[kind]?.[id]?.[1] ?? 1) <= 1) remove(kind, id)
+    lists.orders = Object.fromEntries(Object.entries(lists.orders).map(([p, ids]) => [p, ids.filter(i => lists.categories.some(c => c.id === i) || online.has(keyOf('categories', i)))]))
+  }
   if (now1.size) {
     for (const r of store.table.all) if (now1.has(r.categoryID) || now1.has(r.person) || now1.has(r.payment)) put.set(r.id, { ...r, categoryID: swap(r.categoryID), person: swap(r.person), payment: swap(r.payment) })
     lists.budgets = lists.budgets.map(b => ({ ...b, ...(b.person ? { person: swap(b.person) } : {}), ...(b.categoryID ? { categoryID: swap(b.categoryID) } : {}) }))
@@ -176,6 +183,11 @@ async function take(store: Store, cloud: Cloud, state: SyncState, docs: Doc[], f
   for (const c of lists.categories) for (const p of c.people) need('people', p)
   // The same budget made on two phones: the newest one stays.
   const age = (b: Budget) => times.budgets![b.id]?.[1] ?? 1, newest: Budget[] = []
+  // One that was made on a new phone before signing in goes on with the one that was online, so the limits of earlier months stay.
+  if (first) for (const mine of lists.budgets.filter(b => b.period && !docs.some(d => d.key === keyOf('budgets', b.id)))) {
+    const old = lists.budgets.find(o => o.id !== mine.id && sameBudget(o, mine) && docs.some(d => d.key === keyOf('budgets', o.id)))
+    if (old && age(mine) > age(old)) set('budgets', continued(old, mine, monthNumber(monthRange(now, mine.period || 1).from)), times.budgets![old.id]?.[0] ?? now, Math.max(now, age(mine) + 1))
+  }
   for (const b of [...lists.budgets].sort((a, b) => age(b) - age(a) || (a.id < b.id ? 1 : -1))) if (!newest.some(o => sameBudget(o, b))) newest.push(b)
   for (const b of lists.budgets) if (!newest.includes(b)) { gone.set(b.id, { kind: 'budgets', id: b.id, deletedAt: now, createdAt: times.budgets![b.id]?.[0] ?? now }); back.delete(b.id); remove('budgets', b.id) }
 

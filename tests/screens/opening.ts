@@ -13,11 +13,12 @@ const begin = readdirSync(join(two, 'assets')).find(f => /^index-.*\.js$/.test(f
 for (const f of [begin, styles]) renameSync(join(two, 'assets', f), join(two, 'assets', f.replace('index-', 'index-2')))
 for (const f of ['index.html', 'sw.js', ...readdirSync(join(two, 'assets')).map(f => 'assets/' + f)]) if (/\.(html|js|css)$/.test(f)) writeFileSync(join(two, f), readFileSync(join(two, f), 'utf8').replaceAll(begin, begin.replace('index-', 'index-2')).replaceAll(styles, styles.replace('index-', 'index-2')).replace(/'app-/, "'app-2"))
 const kinds: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }
-const net = { from: one, slow: 0, off: false, asked: [] as string[] }
+const net = { from: one, slow: 0, off: false, paused: 0, asked: [] as string[] }
 const server = createServer((q, r) => { void (async () => {
   const path = new URL(q.url!, 'http://x').pathname, file = join(net.from, path === '/' ? 'index.html' : path), { slow, off } = net
   net.asked.push(path); await new Promise(o => setTimeout(o, slow))
   if (off) { r.destroy(); return }
+  if (net.paused) { r.writeHead(net.paused, { 'content-type': 'text/html' }); r.end('<h1>Site not available</h1>'); return }
   if (!existsSync(file)) { r.writeHead(404); r.end(); return }
   r.writeHead(200, { 'content-type': kinds[extname(file)] ?? 'text/plain', 'cache-control': 'no-cache' }); r.end(readFileSync(file))
 })() }).listen(0, '127.0.0.1')
@@ -34,7 +35,8 @@ async function start(most = 9000) {
   }
   return { ms: Infinity, seen, asked: net.asked.join(' ') }
 }
-const wipe = (only = '') => p.run(`(async()=>{for(const k of await caches.keys()){const c=await caches.open(k);for(const r of await c.keys())if(r.url.includes(${JSON.stringify(only)}))await c.delete(r)}})()`)
+/** What a phone cleans up. Mostly also the second copy, to try the worst. */
+const wipe = (only = '', spares = true) => p.run(`(async()=>{for(const k of await caches.keys()){const c=await caches.open(k);for(const r of await c.keys())if(r.url.includes(${JSON.stringify(only)}))await c.delete(r)}${spares ? "await new Promise(o=>{const d=indexedDB.deleteDatabase('app-files');d.onsuccess=d.onerror=d.onblocked=o})" : ''}})()`)
 const spent = () => p.run<boolean>("/₹\\s*250/.test(document.body.innerText)"), all = () => p.run<number>("(async()=>{let n=0;for(const k of await caches.keys())n=Math.max(n,(await(await caches.open(k)).keys()).length);return n})()")
 await p.wait(2500)
 await step(p, 'an expense', async () => { await p.tap('Food', 700); for (const k of ['2', '5', '0']) await p.tap(k, 60); await p.tap('Done', 1300); ok('an expense is there', await spent()) })
@@ -56,6 +58,23 @@ await step(p, 'data', async () => {
   ok('it started again by itself, once', await p.run("sessionStorage.getItem('starts')") === '2', await p.run("sessionStorage.getItem('starts')")); ok('and there is a button', await top('a')); await p.snap(`${S}opening-button.png`)
   await p.send('Page.removeScriptToEvaluateOnNewDocument', silent); await p.tap('css:#wait a', 100).catch(async () => { const y = await p.run("document.querySelector('#wait a').getBoundingClientRect().top+20"); await p.tap({ x: 196, y }, 100) }); await p.wait(1500); ok('which opens the app', await spent())
 })
+// The host stops the site, and answers everything with a page of its own.
+await step(p, 'paused', async () => {
+  await start(); await p.wait(4500)
+  for (const code of [503, 404, 402, 200]) {
+    net.paused = code; await p.run("navigator.serviceWorker.getRegistration().then(r=>r.update()).catch(()=>0)"); await p.wait(500)
+    let s = await start(); ok(`the site is stopped (${code}): opens at once`, s.ms < 700 && await spent(), s)
+    await wipe('', false); s = await start(); ok(`and the phone cleaned up the files (${code}): still opens`, s.ms < 1500 && await spent(), s); await p.wait(4500); ok('the files are back without the site', await p.run("caches.keys().then(async k=>{for(const n of k)if((await(await caches.open(n)).keys()).some(r=>/index-.*js/.test(r.url)))return true;return false})"))
+  }
+  net.paused = 0
+})
+// Nothing is drawn yet but the page itself: what is seen then has to be the same as the picture the iPhone shows before it.
+await step(p, 'never empty', async () => {
+  const picture = `${S}opening-first.png`, colours = (file: string) => p.run<number[]>(`(async()=>{const i=new Image;i.src='data:image/png;base64,${readFileSync(file).toString('base64')}';await i.decode();const c=Object.assign(document.createElement('canvas'),{width:393,height:852}),x=c.getContext('2d');x.drawImage(i,0,0,393,852);return [[196,380],[196,470],[150,426],[176,426],[196,100],[100,700]].flatMap(([a,b])=>[...x.getImageData(a-3,b-3,6,6).data].filter((_,i)=>i%4<3).reduce((s,v)=>s+v,0)/108)})()`)
+  await wipe(); net.slow = 5000; void p.send('Page.reload', {}).catch(() => {}); await p.wait(900); await p.run("document.getAnimations().forEach(a=>{a.pause();a.currentTime=0})"); await p.snap(picture); net.slow = 0
+  const page = await colours(picture), image = await colours(join(one, 'opening.png'))
+  ok('the first moment is not empty', Math.max(...page.slice(0, 4)) > 60, page); ok('and the same as the opening picture', page.every((v, i) => Math.abs(v - image[i]!) < 14), [page, image]); await start()
+})
 await step(p, 'offline', async () => {
   await wipe('/assets/model'); net.off = true; const s = await start(2500); ok('a file is missing without internet: something to see', s.ms === Infinity && s.seen >= 0, s); net.off = false
   await p.wait(6500); ok('it opens by itself when the internet is back', await spent())
@@ -73,7 +92,7 @@ await step(p, 'update', async () => {
   const now = () => p.run<string>("document.querySelector('script[type=module]').src.split('/').pop()"), before = await now()
   const hide = (on: boolean, later = 0) => p.run(`(()=>{if(${later}){const now=Date.now;Date.now=()=>now()+${later}}Object.defineProperty(document,'hidden',{configurable:true,get:()=>${on}});document.dispatchEvent(new Event('visibilitychange'))})()`)
   await p.run('window.same=true'); await hide(true); await p.wait(900); ok('going away does not start it again', await p.run('window.same===true')); await hide(false); await p.wait(500); ok('coming right back neither', await p.run('window.same===true'))
-  await hide(true); await p.wait(100); await hide(false, 6 * 60_000); await p.wait(1500); ok('coming back after a while shows the new version', !await p.run('window.same===true') && await now() !== before, [before, await now()]); ok('with the expense', await spent())
+  await hide(true); await p.wait(100); await hide(false, 6 * 60_000); await p.wait(1500); ok('coming back after a while does not start it again either', await p.run('window.same===true')); await p.tap('Settings', 700); await p.tap('A new version is ready', 700); await p.snap(`${S}update.png`); await p.tap('Update now', 2500); ok('the button shows the new version', !await p.run('window.same===true') && await now() !== before, [before, await now()]); ok('with the expense', await spent())
   const log = await p.run<string>("new Promise(ok=>{const r=indexedDB.open('expenses');r.onsuccess=()=>{const q=r.result.transaction('log').objectStore('log').getAll();q.onsuccess=()=>{ok(q.result.join('\\n'));r.result.close()}}})"); ok('the activity log says how long opening took', /Shown after \d+ ms: page \d+, app \d+, data \d+/.test(log), log.slice(-200))
 })
 console.log('O problems:', p.problems.filter(x => !/Failed to load|ERR_|404/.test(x))); await p.close(); server.close(); rmSync(two, { recursive: true }); process.exit()

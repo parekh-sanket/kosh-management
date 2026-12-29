@@ -1,8 +1,12 @@
+import { brief } from '../core/model.ts'
 import { useRef } from 'preact/hooks'
 import { newFilter } from '../core/filter.ts'
 import { budgetsFor, sharedWarnings, warning } from '../core/insights.ts'
-import { add, clears, filter, originOf, screen, settings, someone, store, tell, twice, who, type Screen } from './app.ts'
+import { add, addFor, boxOf, clears, filter, isAll, originOf, screen, settings, someone, store, tell, twice, who, type Screen } from './app.ts'
 import { AppIcon, Button, cx, Sign, useSlider } from './parts.tsx'
+import { useHold } from './motion.ts'
+import { hasReview } from '../core/review.ts'
+import { lastMonth, openReview } from './review.ts'
 import { see } from './theme.ts'
 
 const tabs: [Screen, string][] = [['Home', 'home'], ['Overview', 'overview'], ['Budgets', 'budget'], ['History', 'history']]
@@ -26,9 +30,16 @@ export function TabBar() {
         <span style={{ position: 'relative' }}><AppIcon name={icon} size={23} glow={see(on ? 'var(--background)' : 'var(--ink)', .35)} />{warn && !on && <span style={{ position: 'absolute', right: -3, top: -2, width: 9, height: 9, borderRadius: 5, background: 'var(--over)' }} />}</span>
         {on && <span class="fade">{tab}</span>}</button> })}
     </div></div>
-    <Button label="Add expense" class={cx('plus circle on')} style={{ width: 60, height: 60, flex: 'none', boxShadow: '0 4px 10px rgb(0 0 0 / .18)' }} onClick={(e: MouseEvent) => {
-      const person = someone(), category = store.quickCategory(person)
-      if (category) add(category, person, { origin: originOf(e.currentTarget as Element, 'var(--ink)', 30) }); else tell('Please check', `${store.name('people', person)} has no categories yet. Add one on Home first.`)
-    }}><Sign name="plus" size={24} weight={2.4} /></Button>
+    <AddButton />
   </div>
+}
+
+/** The one action. Holding it shows the review of last month. */
+export function AddButton() {
+  const held = useHold(550, el => { const month = lastMonth(); if (settings.review.value > 0 && hasReview(store, month, who())) openReview(month, boxOf(el)) })
+  return <Button label="Add expense" {...held} class={cx('plus circle on')} style={{ width: 60, height: 60, flex: 'none', boxShadow: '0 4px 10px rgb(0 0 0 / .18)' }} onClick={(e: MouseEvent) => {
+      if (isAll()) { addFor(); return }
+      const person = someone(), category = store.quickCategory(person)
+      if (category) add(category, person, { origin: originOf(e.currentTarget as Element, 'var(--ink)', 30) }); else tell('Please check', `${brief(store.name('people', person))} has no categories yet. Add one on Home first.`)
+    }}><Sign name="plus" size={24} weight={2.4} /></Button>
 }

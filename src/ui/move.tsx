@@ -11,7 +11,7 @@ let lifting = false
 const phoneScale = () => root().getBoundingClientRect().width / root().offsetWidth || 1
 
 /** Hold something and drag it to another place. `frames` says where each place is. */
-export function useReorder({ ids, frames, onDrop, onHold, wait = 300 }: { ids: string[]; frames: Frame[]; onDrop: (ids: string[]) => void; onHold?: (id: string) => void; wait?: number }) {
+export function useReorder({ ids, frames, onDrop, onHold, fixed, wait = 300 }: { ids: string[]; frames: Frame[]; /** Nothing can be moved, only held. */ fixed?: boolean; onDrop: (ids: string[]) => void; onHold?: (id: string) => void; wait?: number }) {
   const [kept, setOrder] = useState<string[]>(), box = useRef<HTMLDivElement>(null), now = useRef({ order: ids, frames, onDrop, onHold, ids })
   // Something can be added or removed while a finger holds something else.
   const order = kept && kept.length === ids.length && kept.every(id => ids.includes(id)) ? kept : ids
@@ -53,6 +53,7 @@ export function useReorder({ ids, frames, onDrop, onHold, wait = 300 }: { ids: s
       const el = e.currentTarget as HTMLElement, x = e.clientX, y = e.clientY, pointer = e.pointerId
       listen(pointer)
       timer.current = window.setTimeout(() => {
+        if (fixed) { wasHeld.current = true; forget.current(); swallowTap(); onHold?.(id); return }
         held.current = { id, el, x, y, from: now.current.frames[now.current.order.indexOf(id)]!, dx: 0, dy: 0, scale: phoneScale(), pointer }
         lifting = true; wasHeld.current = true
         try { el.setPointerCapture(pointer) } catch { /* It was let go just now. */ }

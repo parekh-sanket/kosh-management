@@ -6,7 +6,7 @@ import { filterQuery, filterRange, filterTitle, isNarrowed, moved, newFilter, ti
 import { hexOf, type Expense, type Lists, type Query } from '../core/model.ts'
 import { money } from '../core/money.ts'
 import type { Row } from '../core/table.ts'
-import { clears, confirm, edit, filter, originOf, show, store, who as shownPerson } from '../ui/app.ts'
+import { askDelete, change, clears, edit, filter, originOf, show, store, who as shownPerson } from '../ui/app.ts'
 import { DayRibbon } from '../charts/charts.tsx'
 import { DateDropdown, Dropdown, menu, PersonPicker, pillStyle, PillWords } from '../ui/dropdown.tsx'
 import { useHold } from '../ui/motion.ts'
@@ -17,7 +17,7 @@ import { surface } from '../ui/theme.ts'
 import { ScrollPage } from '../ui/topbar.tsx'
 
 const set = (more: Partial<Filter>) => { const next = { ...filter.value, ...more } as Record<string, unknown>; for (const key in next) if (next[key] === undefined) delete next[key]; filter.value = next as unknown as Filter }
-const remove = (e: Expense) => confirm(`Delete ${money(e.paise)}${e.note ? ` for ${e.note.length > 40 ? e.note.slice(0, 39) + '…' : e.note}` : ''}?`, undefined, 'Delete', () => sweep(e.id, () => { store.delete(e) }))
+const remove = (e: Expense) => change(e, () => askDelete(e, () => sweep(e.id, () => { store.delete(e) })))
 
 /** Everything you spent. The whole page scrolls; only the top bar stays, and it shows the total once the big one has scrolled away. */
 export function History() {

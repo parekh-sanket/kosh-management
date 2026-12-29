@@ -2,6 +2,123 @@
 
 What was checked for a new feature, and every problem that was found. Newest first.
 
+## Deleting the app and adding it again (29 December 2026)
+
+Not published yet. With nothing done before signing in, everything already came back the same.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | After signing in, Home showed ₹0 for a moment, as if everything was lost | It says "Getting your expenses" |
+| 2 | An expense added before signing in brought back standard categories and ways to pay that had been removed before the first copy | They stay away, unless used |
+| 3 | A budget made before signing in took the place of the old one, also for earlier months | It counts from this month on |
+| 4 | In the message after saving, a very long name pushed the amount over the budget out of sight | The name is shortened, the amount stays whole |
+
+Tried with 700 expenses over 14 months, five things done before signing in, slow internet, and hundreds of random changes on three phones. Against a pretend server, not the real one, and not on a real iPhone.
+
+## The month review (29 December 2026)
+
+Not published yet. Last month as a short animated story in a pop-up. It only reads expenses, and saves nothing but how often it was shown.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | The glasses touched the text below them | There is room between them |
+| 2 | On a high phone the larger pictures ran off the right side | They only get as large as there is room |
+| 3 | A style of the calendar had the name of one in History, and the list there fell together | The styles of the review only count inside it |
+| 4 | Its button in Overview moved the page down when the month changed | It is in the free corner beside the ring |
+| 5 | On a phone of 320 wide, amounts of crores were cut on both sides | They get as small as they need to |
+| 6 | On that phone the pictures lay over the lines at the top and the text | The pictures get smaller there |
+| 7 | A note of wide letters with a large amount stuck out of the pop-up, on every phone | The note is shortened, the amount stays whole |
+
+Tried with made-up expenses on 320, 375, 393 and 440 wide, in the light look, with long names, crores, one single expense, nothing at all and All, without internet, with animations off, and with very quick taps. The clock of the test was set to the 1st, 3rd, 5th and 6th. Everything was run twice. Not tried on a real iPhone.
+
+## The new message after saving, and very long names (29 December 2026)
+
+Not published yet. The amount is large in the middle, the category and the person are under it, then **Edit** and **Delete**. Undo is gone. It can be switched off in Settings. Saved data is not read or written in another way.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | A warning with long names ran out of the message on both sides | It ends in three dots, and the amount is always in full |
+| 2 | One very long word in a text ran off the screen | It goes on in the next line |
+| 3 | On screens 320 wide, "Today" beside the ball was cut off | A smaller ball there |
+| 4 | On screens 320 wide, the averages in Analysis lay over each other, and the lowest month was cut off | Smaller letters there |
+| 5 | While it opened, the buttons could be seen outside of the black shape | They are cut to the shape as it grows |
+| 6 | Delete became "Sure?" in the same place, so a double tap could delete | It asks in the same window as History |
+| 7 | After Edit the page was there from one moment to the next | It comes down out of the message, and the amount moves along to its place |
+| 8 | It came two frames before the add page was gone | It waits a moment longer |
+| 9 | In questions like "Who is this expense for?", a long name stuck out of its button | At most two lines, then three dots |
+| 10 | A total in crores was cut off in the small bar at the top | It leaves out its paise and gets smaller. An amount never ends in dots |
+| 11 | A question and the message could be on the screen together | The message goes first |
+| 12 | The activity log was shortened by itself at 4,000 lines | It can have 5 MB, and **Remove the old activity log** keeps the last 7 days. Tried with 9,000 lines: only the old ones went, every expense stayed |
+| 13 | A stopped site that answers with a normal page, for example about paying, could be kept as a file of the app | Only real files of the app are kept |
+| 14 | Signing in from the Home Screen needed the site | The app takes Google's answer itself. Tried without a site, not with a real account on an iPhone |
+| 15 | The app could start again by itself after an update | Only after **Update now**, or at the next opening |
+| 16 | The way back from Google needed a rule at the host | It is a page of the app now, so every host works |
+
+Names can have 24 letters now, notes 120. Longer ones from before stay as they are.
+
+`tests/screens/names.ts` puts long names and notes everywhere: 57 letters with spaces, 57 and 300 without, and Hindi with Gujarati and emoji, on screens of 320, 375 and 393. It goes through every page, all nine ways Home can look, every question that says a name, every list that opens, what a hold shows, and everything you can type in. `INSET=0 BIG=1` does it as in a browser, with amounts in crores. It finds text that lies over other text, leaves the screen, or is cut off without dots.
+
+## The dashed line in the ball (29 December 2026)
+
+Not published yet. Over the budget, a dashed line in the ball on Home showed where the budget ended. It was not understood and did not look good, so it is gone. The red ball and "Over" beside it say the same.
+
+## Still an empty screen while opening (29 December 2026)
+
+Not published yet. Seen again on an iPhone after the changes of 26 December.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | The picture an iPhone shows from the tap on the icon until the page is there was plain black, so every slow start looked like an empty screen | It shows the glass ball of the icon: `public/opening.png` |
+| 2 | The page waited a quarter of a second before it showed that it was opening | It begins with that same picture, at once. The liquid flows and rises only while there is something to wait for: once the app is ready the picture is gone in 0.1 seconds |
+| 3 | Tried with a host that stops the site (`503` and `404` for everything): Kosh opened and saved, but not when the phone had also cleaned up its files | What it cannot do without is kept a second time on the phone |
+
+The app itself is on the screen in less than 0.2 seconds, also on a computer made 6 times slower. What comes before that is the iPhone starting, and a web app can only choose the picture for it. Not tried on a real iPhone: one that already has Kosh on its Home Screen may keep the old black picture, and then number 2 has to do the work.
+
+## The message that comes out of the camera (28 December 2026)
+
+Not published yet. Rebuilt after [Apple's guide](https://developer.apple.com/design/human-interface-guidelines/live-activities): 371 wide, something on both sides of the camera, and an edge in the colour of what it says. Nothing about saving or Undo was changed. `tests/screens/island.ts`.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | The black shape was one box that was stretched, so its corners were bent while it grew and shrank | Four circles and two bars, moved by the phone itself. A true pill at every moment |
+| 2 | The space beside the camera was empty, so it looked like a card behind the camera | The icon is on the left of it, and a tick, a bin or a warning on the right |
+| 3 | It closed to a place near the camera and faded | It goes back into the camera |
+| 4 | It started at full speed, went 8 px too far and crept back, and its letters were stretched on the way, which looked like a jerk | It starts gently, stops where it has to be, and the letters keep their size |
+| 5 | After Undo the new words were there from one moment to the next | They fade in |
+| 6 | It already came while the add page was still going away, so for 0.4 seconds both were on the screen | The page goes first. The expense is saved before either of them moves |
+| 7 | A page that was opened meanwhile, such as a budget, had its bin and X covered by it | Opening a page sends it away |
+| 8 | Found while testing: the bin was a question mark, and a very large amount was cut off after "changed" | Fixed |
+
+Still so: on a screen of 320 wide, the word after an amount near one crore is cut off. No iPhone that gets updates is that narrow, except with Display Zoom. Only seen in a pretend iPhone, not on a real one.
+
+## All on Home, only to look at (28 December 2026)
+
+Not published yet. Nothing about how expenses are stored was changed. The sum of everyone's budgets is worked out each time and never saved. `tests/together.test.ts`, `tests/screens/all.ts`.
+
+What was decided: All shows what everyone spent. Adding, changing and deleting an expense happens at a person: Kosh asks, and switches. A budget for all can still be set, as it belongs to nobody. Kosh opens with the last person, never with All.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | From All, + and the cards saved for whoever was chosen before, without saying so | It asks who the expense is for |
+| 2 | "Can I buy it?" for All then chose someone by itself | It asks too, and keeps the price |
+| 3 | Adding up budgets while someone has none would say "over" when nobody is | Then only what was spent is shown |
+| 4 | Dragging a card in All would have changed the order of one person | Cards stay in place there |
+| 5 | The cards said "All:" on a page that is about All already | Left out |
+| 6 | In the first half second after opening, a tap on the name opened no list: it counted as the second half of a double tap | It opens |
+| 7 | A test depended on which cards are suggested on that day | Fixed |
+
+## The tick beside the note (27 December 2026)
+
+Seen on an iPhone: a small jerk of the tick while the keyboard opens. Not published yet.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | The tick pushed the field narrower while it came in | Its place is always kept. It only grows and fades in |
+| 2 | The note moved slower than the keyboard | It takes as long, and moves in the same way |
+| 3 | When the keyboard was a little lower than expected, the note went up and then down again | Once up it stays |
+
+Looked at frame by frame, also with a processor six times slower: no frame was lost. Tried with an imitated keyboard, not on a real iPhone.
+
 ## Typing a note, and staying with one person (26 December 2026)
 
 Nothing that stores, counts or copies expenses was changed. `tests/screens/keyboard.ts` looks at every frame, with four sizes of keyboard; `tests/screens/stays.ts` does everything as Home, Wife, Me and All.

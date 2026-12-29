@@ -18,6 +18,8 @@
   --low: light-dark(rgb(228 229 232 / .6), rgb(44 44 47 / .62));
   --card: 26px; --tile: 20px;
   --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px); --keyboard: 0px;
+  /* How the keyboard of an iPhone moves. What makes room for it moves the same way. */
+  --keys: cubic-bezier(.38, .7, .125, 1);
   /* Set by motion.ts: how long things take, and the springs they move with. */
   --pace: 1; --span: 1.6; --smooth: ease-out; --snappy: ease-out; --lively: ease-out; --springy: ease-out;
   --quick: calc(.18s * var(--span)) var(--snappy);
@@ -36,6 +38,7 @@ body {
 button { font: inherit; color: inherit; background: none; border: 0; text-align: inherit; touch-action: manipulation; }
 button:disabled { cursor: default; }
 input { font: inherit; color: inherit; background: none; border: 0; outline: 0; user-select: text; -webkit-user-select: text; -webkit-appearance: none; appearance: none; min-width: 0; border-radius: 0; }
+input:not(:focus), input::placeholder { text-overflow: ellipsis; }
 input::placeholder { color: var(--muted); opacity: .8; }
 input::-webkit-search-cancel-button { display: none; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -43,7 +46,7 @@ input:focus-visible { outline: 0; }
 svg { display: block; flex: none; }
 
 /* The phone. On a computer it is an iPhone 15 Pro in the middle of the window. */
-#app { position: fixed; inset: 0; overflow: hidden; isolation: isolate; background: var(--background); }
+#app { overflow-wrap: break-word; position: fixed; inset: 0; overflow: hidden; isolation: isolate; background: var(--background); }
 .desk #app { inset: auto; left: 50%; top: 50%; width: 393px; height: 852px; margin: -426px 0 0 -196.5px; border-radius: 52px; --top: 59px; --bottom: 34px; box-shadow: 0 0 0 10px #000, 0 0 0 11px #333, 0 30px 80px rgb(0 0 0 / .5); }
 .desk.short #app { zoom: var(--zoom); }
 .desk body { background: light-dark(#dcdce0, #1a1a1c); }
@@ -132,9 +135,11 @@ svg { display: block; flex: none; }
 .keys .sheet { --bottom: var(--keyboard); }
 .keys .under-tabs { height: calc(var(--keyboard) + 12px) !important; } .keys :has(> .under-tabs) { pointer-events: none; }
 .keys .ask { top: calc((100% - var(--keyboard)) / 2); }
-/* The tick beside a note, only while typing. */
-.finish { width: 44px; height: 44px; flex: none; transition: width var(--quick), margin var(--quick), opacity var(--quick), scale var(--quick), visibility var(--quick); }
-.finish:not(.on-now) { width: 0; margin-left: -10px; opacity: 0; scale: .6; visibility: hidden; }
+/* The tick beside a note, only while typing. Its place is always kept, so the field never changes: it only grows and fades in.
+   Without it, the button that clears the note moves over to that place. */
+.finish { width: 44px; height: 44px; flex: none; transition: opacity calc(.16s * var(--pace)), transform calc(.25s * var(--pace)) var(--keys), visibility calc(.16s * var(--pace)); }
+.finish:not(.on-now) { opacity: 0; transform: scale(.5); visibility: hidden; }
+.beside-tick { transition: transform calc(.25s * var(--pace)) var(--keys); } .beside-tick:not(.on-now) { transform: translateX(54px); }
 /* The keypad steps back while the keyboard lies over it. */
 .beneath { transition: opacity calc(.2s * var(--pace)); } .keys .beneath { opacity: 0; pointer-events: none; }
 /* Digits while you type: three others pass by, then the right one stops. */
@@ -173,14 +178,34 @@ svg { display: block; flex: none; }
 .place.lifted { z-index: 5; transition: none; filter: drop-shadow(0 8px 12px rgb(0 0 0 / .3)); }
 .place.lifted .press:active { transform: none; opacity: 1; }
 
-/* What was saved, growing out of the camera area */
-.island { position: absolute; left: 50%; z-index: 80; translate: -50% 0; width: min(361px, calc(100% - 24px)); color: #fff; color-scheme: dark; pointer-events: none; touch-action: none; }
-.island.on { pointer-events: auto; background: none; color: #fff; }
-/* Only its black shape grows and shrinks, as a picture, so nothing has to be laid out again on the way. */
-.island::before { content: ''; position: absolute; inset: 0; border-radius: 34px; background: #000; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2), 0 8px 18px rgb(0 0 0 / .25); transform-origin: 50% 0; transform: scale(.346, .37); opacity: 0; transition: transform calc(.26s * var(--pace)) cubic-bezier(.4, 0, .6, 1), opacity calc(.1s * var(--pace)) calc(.16s * var(--pace)); }
-.island.on::before { transform: none; opacity: 1; transition: transform calc(.42s * var(--span)) var(--lively), opacity calc(.09s * var(--pace)); }
-/* Its words go before it gets small, and come once there is room. */
-.island > .row { opacity: 0; transition: opacity calc(.08s * var(--pace)); } .island.on > .row { opacity: 1; transition: opacity calc(.18s * var(--pace)) calc(.06s * var(--pace)); }
+/* What was saved, growing out of the camera, which is 126 by 37 */
+.island { position: absolute; left: 50%; z-index: 80; translate: -50% 0; color: #fff; color-scheme: dark; pointer-events: none; touch-action: none; opacity: 0; transition: opacity calc(.08s * var(--pace)) linear calc(.18s * var(--pace)), translate calc(.2s * var(--pace)) ease-out;
+  --go: calc(.24s * var(--pace)) cubic-bezier(.5, 0, .2, 1); }
+.island.on { pointer-events: auto; background: none; color: #fff; opacity: 1; transition: opacity calc(.04s * var(--pace)) linear, translate calc(.2s * var(--pace)) ease-out; --go: calc(.4s * var(--pace)) cubic-bezier(.3, .25, .06, 1); }
+/* Four circles and two bars make its shape. Only their place and size change, which the phone does by itself, and the corners stay
+   round all the way. One box that grows would have bent corners. The same shape behind it, a little bigger, is its edge. */
+.island i { position: absolute; left: 50%; top: 0; background: #000; transition: transform var(--go); --more: 0; }
+.island .edge i { background: color-mix(in srgb, var(--tint) 22%, #2c2c2f); --more: 1; }
+.island .round { width: 88px; height: 88px; margin: -44px; border-radius: 50%; --x: -1; --y: calc(var(--r) * 1px); transform: translate(calc(var(--x) * 44px), 18px) scale(.4); }
+.island .round.right { --x: 1; } .island .round.low { --y: calc((var(--h) - var(--r)) * 1px); }
+.island.on .round { transform: translate(calc(var(--x) * (var(--w) / 2 - var(--r)) * 1px), var(--y)) scale(calc((var(--r) + var(--more)) / 44)); }
+/* Bars of 100 by 100, made as big as they have to be. */
+.island .wide, .island .tall { width: 100px; height: 100px; margin: -50px; transform: translateY(18px) scale(1.232, .01); } .island .tall { transform: translateY(18px) scale(.88, .352); }
+.island.on .wide { transform: translateY(calc(var(--h) * .5px)) scale(calc((var(--w) + 2 * var(--more)) / 100), calc((var(--h) - 2 * var(--r) + 1) / 100)); }
+.island.on .tall { transform: translateY(calc(var(--h) * .5px)) scale(calc((var(--w) - 2 * var(--r) + 1) / 100), calc((var(--h) + 2 * var(--more)) / 100)); }
+/* What it says comes once there is room. It moves but never changes its size: letters that grow are drawn again at the end, which can
+   be seen as a jerk. */
+.island .said { position: absolute; left: 0; top: 0; opacity: 0; visibility: hidden; clip-path: inset(0 calc((var(--W, 371) - 124) * .5px) calc((var(--H, 130) - 36) * 1px) round 18px); transition: opacity calc(.08s * var(--pace)), clip-path var(--go), visibility 0s calc(.08s * var(--pace)); }
+/* Cut to the shape while it grows, a moment behind it, so nothing is ever seen outside of it. */
+.island.on .said { clip-path: inset(0 calc((var(--W) - var(--w)) * .5px) calc((var(--H) - var(--h)) * 1px) round calc(var(--r) * 1px)); }
+.island.on:not(.little) .said { opacity: 1; visibility: visible; transition: opacity calc(.17s * var(--pace)) ease-out calc(.12s * var(--pace)), clip-path calc(.42s * var(--pace)) cubic-bezier(.3, .25, .06, 1) calc(.05s * var(--pace)), visibility 0s; }
+.shine { position: absolute; inset: auto 0 0; height: 75%; background: radial-gradient(75% 100% at 50% 100%, color-mix(in srgb, var(--tint) 42%, transparent), transparent); }
+/* Small: the icon and the amount beside the camera. A tap makes it large again. */
+.island.on.into { opacity: 0; pointer-events: none; transition: opacity calc(.08s * var(--pace)) linear; }
+.island.little { pointer-events: none; --go: calc(.32s * var(--pace)) cubic-bezier(.3, .25, .06, 1); }
+.near { position: absolute; top: 6px; height: 25px; display: flex; align-items: center; opacity: 0; pointer-events: none; transform: translateX(26px); transition: opacity calc(.07s * var(--pace)), transform var(--go); } .near.right { transform: translateX(-26px); }
+.island.little .near { opacity: 1; transform: none; transition: opacity calc(.16s * var(--pace)) calc(.12s * var(--pace)), transform var(--go); }
+.open-again { position: absolute; left: 50%; top: -4px; height: 48px; visibility: hidden; } .island.little .open-again { visibility: visible; pointer-events: auto; }
 .two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 
 /* Charts that draw themselves */
@@ -199,3 +224,81 @@ svg { display: block; flex: none; }
 .desk .limit-bars { height: 34px; }
 /* On a small phone the keypad needs the room. */
 @media (max-height: 760px) { .past { display: none !important; } .desk .past { display: block !important; } }
+
+/* The review of a month: a pop-up with one moving picture on each page. Everything in it waits for --at, and stands still while held. */
+.review-shade { background: light-dark(rgb(0 0 0 / .34), rgb(0 0 0 / .62)); }
+.review { position: absolute; left: 16px; right: 16px; top: max(calc(var(--top) + 26px), calc((100% - var(--bottom) - 52px + var(--top) - 640px) / 2)); bottom: calc(var(--bottom) + 84px); max-height: 640px; max-width: 420px; margin: 0 auto; border-radius: 36px; display: flex; flex-direction: column; isolation: isolate; background: light-dark(#f4f4f7, #131316); box-shadow: 0 24px 60px rgb(0 0 0 / .35); }
+.review::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: 1px; background: linear-gradient(135deg, var(--edge), color-mix(in srgb, var(--edge) 12%, transparent), color-mix(in srgb, var(--edge) 55%, transparent)); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.review-light { position: absolute; inset: 0; z-index: -1; border-radius: inherit; transition: opacity .6s; pointer-events: none; }
+.review-close { position: absolute; left: 50%; top: -22px; margin-left: -22px; width: 44px; height: 44px; z-index: 2; background: light-dark(#fff, #2c2c31); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .2)), 0 6px 16px rgb(0 0 0 / .3); }
+.review-add { position: absolute; right: 16px; bottom: calc(8px + var(--bottom)); }
+.review-page { position: absolute; inset: 0; align-items: center; padding: 6px 20px 0; animation: page-in calc(.4s * var(--span)) var(--smooth); }
+.review-foot { flex: none; min-height: 84px; padding: 10px 20px 20px; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
+.review .stage { flex: 1; min-height: 0; width: 100%; margin-bottom: 14px; display: grid; place-content: center; place-items: center; container-type: size; }
+.review .stage > * { flex: none; }
+@container (min-height: 340px) and (min-width: 319px) { .review .stage > * { zoom: 1.06; } }
+@container (max-width: 299px) { .review .stage > * { zoom: .82; } }
+/* On a low phone the picture gets smaller, never cut. */
+@container (max-height: 262px) { .review .stage > * { zoom: .82; } }
+@container (max-height: 212px) { .review .stage > * { zoom: .64; } }
+@container (max-height: 176px) { .review .stage > * { zoom: .52; } }
+.review .track { flex: 1; height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--ink) 18%, transparent); }
+.review .track > i { display: block; height: 100%; border-radius: 2px; background: var(--ink); transform: translateX(-101%); }
+.review .track > .run { animation: track linear both; }
+@keyframes track { from { transform: translateX(-101%); } to { transform: none; } }
+@keyframes page-in { from { transform: scale(.92); opacity: 0; } }
+.review .fade-up { animation: fade-up calc(.4s * var(--span)) var(--smooth) calc(var(--at, 0s) * var(--pace)) both; }
+@keyframes fade-up { from { transform: translateY(12px); opacity: 0; } }
+/* An icon that falls into its place and bounces a little. */
+.review .drop { display: block; animation: drop calc(.75s * var(--pace)) calc(var(--at, 0s) * var(--pace)) both; }
+@keyframes drop { 0% { transform: translateY(-120px) rotate(-14deg); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, .9, .6); } 30% { opacity: 1; } 50% { transform: none; animation-timing-function: cubic-bezier(.2, .7, .5, 1); } 68% { transform: translateY(-16px) rotate(5deg); animation-timing-function: cubic-bezier(.5, 0, .9, .6); } 84% { transform: none; animation-timing-function: ease-out; } 92% { transform: translateY(-4px); } 100% { transform: none; } }
+.review .ball-wrap { position: relative; width: 224px; height: 224px; display: grid; place-items: center; }
+.review .ball { width: 208px; height: 208px; overflow: hidden; animation: grow calc(.5s * var(--span)) var(--lively) both; }
+.review .ball-light { position: absolute; left: 17%; top: 10%; width: 38%; height: 22%; border-radius: 50%; rotate: -28deg; background: radial-gradient(closest-side, rgb(255 255 255 / .34), transparent); pointer-events: none; }
+.review .halo { position: absolute; inset: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 40%, transparent); animation: halo calc(2.4s * var(--pace)) ease-out calc((.3s + var(--at, 0s)) * var(--pace)) infinite both; }
+@keyframes halo { from { transform: scale(.96); opacity: .55; } 70%, to { transform: scale(1.32); opacity: 0; } }
+.review .bubble-up { position: absolute; bottom: 6%; border-radius: 50%; background: rgb(255 255 255 / .42); animation: bubble-up calc(2.1s * var(--pace)) ease-in calc(var(--at, 0s) * var(--pace)) infinite both; }
+@keyframes bubble-up { from { transform: none; opacity: 0; } 20% { opacity: 1; } 80% { opacity: .7; } to { transform: translateY(-110px); opacity: 0; } }
+.review .jar { width: 88px; border-radius: 26px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; animation: jar calc(.5s * var(--span)) var(--lively) calc(var(--at, 0s) * var(--pace)) both; }
+@keyframes jar { from { transform: translateY(60px) scale(.7); opacity: 0; } }
+.review .scales { position: relative; width: 300px; height: 220px; }
+.review .scales .post { position: absolute; left: 148px; top: 20px; width: 4px; height: 178px; border-radius: 2px; background: linear-gradient(var(--ink), color-mix(in srgb, var(--ink) 30%, transparent)); }
+.review .scales .foot { position: absolute; left: 100px; top: 196px; width: 100px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 45%, transparent); }
+.review .scales .knob { position: absolute; left: 139px; top: 9px; width: 22px; height: 22px; background: light-dark(#fff, #3a3a40); }
+.review .beam { position: absolute; left: 48px; top: 20px; width: 204px; height: 0; animation: beam calc(2.6s * var(--pace)) calc(.55s * var(--pace)) both; transform: rotate(-12deg); }
+.review .beam .bar { position: absolute; left: 0; right: 0; top: -2px; height: 4px; border-radius: 2px; background: var(--ink); }
+.review .pan { position: absolute; top: 0; width: 0; height: 0; } .review .pan.left { left: 0; } .review .pan.right { right: 0; }
+/* The pans hang straight, however the beam stands. */
+.review .level { position: absolute; left: -48px; top: 0; width: 96px; display: flex; flex-direction: column; align-items: center; transform-origin: 48px 0; animation: level calc(2.6s * var(--pace)) calc(.55s * var(--pace)) both; transform: rotate(12deg); }
+.review .dish { width: 86px; height: 20px; margin-top: -4px; border-radius: 6px 6px 22px 22px; }
+@keyframes beam { 0% { transform: rotate(7deg); } 32% { transform: rotate(-19deg); } 54% { transform: rotate(-7deg); } 74% { transform: rotate(-14.5deg); } 90% { transform: rotate(-11deg); } 100% { transform: rotate(-12deg); } }
+@keyframes level { 0% { transform: rotate(-7deg); } 32% { transform: rotate(19deg); } 54% { transform: rotate(7deg); } 74% { transform: rotate(14.5deg); } 90% { transform: rotate(11deg); } 100% { transform: rotate(12deg); } }
+.review .beam, .review .level { animation-timing-function: ease-in-out; }
+.review .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.review .date { height: 30px; border-radius: 10px; animation: date calc(.32s * var(--span)) var(--lively) calc(var(--at, 0s) * var(--pace)) both; }
+@keyframes date { from { transform: scale(.2); opacity: 0; } }
+.review .date.own { box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / .1), rgb(255 255 255 / .3)); }
+.review .column { position: absolute; top: -6px; bottom: -6px; width: calc((100% - 36px) / 7 + 6px); border-radius: 14px; animation: column calc(.55s * var(--span)) var(--lively) calc(var(--at, 0s) * var(--pace)) both; transform-origin: 50% 0; }
+@keyframes column { from { transform: scaleY(0); opacity: 0; } }
+.review .medal-wrap { position: relative; width: 240px; height: 232px; display: flex; justify-content: center; perspective: 700px; }
+.review .ribbon { position: absolute; top: 0; left: 45px; animation: ribbon calc(.5s * var(--span)) var(--smooth) both; }
+@keyframes ribbon { from { transform: translateY(-90px); opacity: 0; } }
+.review .medal { position: absolute; top: 82px; width: 146px; height: 146px; overflow: hidden; box-shadow: 0 12px 26px rgb(0 0 0 / .3); animation: medal calc(1.35s * var(--pace)) cubic-bezier(.2, .7, .3, 1) calc(.15s * var(--pace)) both; }
+@keyframes medal { from { transform: translateY(-130px) rotateY(-540deg) scale(.6); opacity: 0; } 30% { opacity: 1; } to { transform: none; } }
+.review .medal-rim { width: 118px; height: 118px; box-shadow: inset 0 0 0 2px rgb(255 255 255 / .5); background: rgb(0 0 0 / .1); }
+.review .shine-over { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; } .review .shine-over > i { position: absolute; top: -20%; bottom: -20%; left: 0; width: 34%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .6), transparent); animation: shine-over calc(2.3s * var(--pace)) ease-in-out calc(1.3s * var(--pace)) infinite both; }
+@keyframes shine-over { from { transform: translateX(-160%) skewX(-18deg); } 45%, to { transform: translateX(420%) skewX(-18deg); } }
+.review .sparks { position: absolute; left: 50%; top: 155px; } .review .sparks > i { position: absolute; left: 0; top: 0; }
+.review .sparks b { position: absolute; left: -3px; top: -3px; width: 6px; height: 14px; border-radius: 3px; background: currentColor; animation: spark calc(.9s * var(--pace)) cubic-bezier(.1, .7, .3, 1) calc(var(--at, 0s) * var(--pace)) both; }
+@keyframes spark { from { transform: translateY(-50px) scale(.2); opacity: 0; } 25% { opacity: 1; } to { transform: translateY(-122px) scale(.7); opacity: 0; } }
+.review .target { position: relative; width: 232px; height: 232px; display: grid; place-items: center; } .review .target > * { grid-area: 1/1; }
+.review .hoop { border: 2px solid; animation: grow calc(.5s * var(--span)) var(--lively) calc(var(--at, 0s) * var(--pace)) both; }
+.review .wave-out { width: 116px; height: 116px; border: 2px solid; opacity: 0; animation: wave-out calc(2.4s * var(--pace)) ease-out calc((1.2s + var(--at, 0s) * .6) * var(--pace)) infinite; }
+@keyframes wave-out { from { transform: scale(.7); opacity: .7; } to { transform: scale(2.05); opacity: 0; } }
+.review.held *, .review.held *::before { animation-play-state: paused !important; }
+/* The way to it on Home: a ring of light goes around. */
+.review-button { position: relative; width: 44px; height: 44px; background: var(--glass); }
+.review-button::before { content: ''; position: absolute; inset: 0; border-radius: 50%; padding: 2px; background: conic-gradient(light-dark(#a695ff, #a695ff), light-dark(#f7a3dc, #f7a3dc), light-dark(#74d3ff, #74d3ff), light-dark(#a695ff, #a695ff)); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: around calc(5s * var(--pace)) linear infinite; }
+@keyframes around { to { transform: rotate(360deg); } }
+.review.still *, .review.still *::before { animation: none !important; } .review.still :is(.shine-over, .sparks, .bubble-up) { display: none; }
+@media (prefers-reduced-motion: reduce) { .review-button::before { animation: none; } }

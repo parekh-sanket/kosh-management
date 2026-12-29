@@ -30,7 +30,7 @@ export function Analysis({ person: firstPerson, categoryID: firstCategory, month
   const names: [string, string] = [shortMonthName(month), r.months > 1 ? 'Average' : shortMonthName(otherMonth ?? moved(-1))]
   const look = (id: string): Look => { const c = store.category(id); return { name: c?.name ?? 'Unknown', ...(c ? { badge: { category: c } } : {}), color: colour(hexOf(c)) } }
   const someone = (id: string): Look => ({ name: store.name('people', id), badge: { person: store.item('people', id) }, color: colour(hexOfChoice(id)) })
-  const option = (title: string, value: Against) => { const on = JSON.stringify(value) === JSON.stringify(against); return <Button key={title} aria-pressed={on} class={cx('inner pill small b', on && 'lit')} style={{ flex: '1 1 0', minWidth: 0, height: 42, padding: '0 6px', whiteSpace: 'nowrap', fontSize: fit(title, 13.5, 106) }} onClick={() => setAgainst(value)}>{title}</Button> }
+  const option = (title: string, value: Against) => { const on = JSON.stringify(value) === JSON.stringify(against); return <Button key={title} aria-pressed={on} class={cx('inner pill small b', on && 'lit')} style={{ flex: '1 1 0', minWidth: 0, height: 42, padding: '0 6px', whiteSpace: 'nowrap', fontSize: fit(title, 13.5, (innerWidth - 80) / 3) }} onClick={() => setAgainst(value)}>{title}</Button> }
   const people = store.active('people', person)
   return <><Glow /><Scroll scroller={page as never} top={<SheetBar title="Analysis" close={close} />}>
     <div class="col" style={{ gap: 14, padding: '0 16px calc(24px + var(--bottom))' }}>
@@ -99,7 +99,7 @@ function Every({ months, current, selected, shown, onPick }: { months: MonthSum[
   const done = begun < 0 ? [] : months.slice(begun).filter(m => m.start < current && isWhole(monthRange(m.start), first)), most = months.reduce((a, b) => b.paise > a.paise ? b : a, months[0]!)
   if (!done.length || !most.paise) return null
   const least = done.reduce((a, b) => b.paise < a.paise ? b : a), usual = Math.trunc(done.reduce((s, m) => s + m.paise, 0) / done.length), text = done.length === 1 ? whole(most.paise) : `Average is ${shortMoney(usual)} a month. Lowest: ${monthName(least.start)}, ${shortMoney(least.paise)}`
-  return <Card title={`${monthName(most.start)} was the most expensive`} {...hold}><span class="small m" style={{ marginTop: -6, fontSize: fit(text, 13.5, 325), whiteSpace: 'nowrap' }}>{text}</span><MonthBars months={months} selected={selected} pour="" onPick={onPick} /></Card>
+  return <Card title={`${monthName(most.start)} was the most expensive`} {...hold}><span class="small m" style={{ marginTop: -6, fontSize: fit(text, 13.5, Math.min(innerWidth, 393) - 72), whiteSpace: 'nowrap' }}>{text}</span><MonthBars months={months} selected={selected} pour="" onPick={onPick} /></Card>
 }
 function Week({ r, month }: { r: Comparison; month: number }) {
   const [weekday, setWeekday] = useState<number>(), most = Math.max(...r.weekdays)

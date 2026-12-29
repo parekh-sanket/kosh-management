@@ -2,15 +2,17 @@ import { useEnter } from '../ui/flow.ts'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { addDays, addMonths, dayMonth, dayOf, monthName, monthRange, monthYear, sameMonth, wideMonth } from '../core/dates.ts'
 import { newFilter, type Filter } from '../core/filter.ts'
-import { budgetsFor, comparison, figures, insights, Kind, overallBudget, paceOf, sharedWarnings, unusedDays, warnings, type Figures, type Insights, type Pace, type Warning } from '../core/insights.ts'
+import { budgetsFor, comparison, figures, insights, Kind, overallBudget, paceOf, sharedWarnings, togetherID, unusedDays, warnings, type Figures, type Insights, type Pace, type Warning } from '../core/insights.ts'
 import { budgetRange, lengthName } from '../core/plan.ts'
 import { hexOf, shortened, type Budget, type CategoryTotal, type Query } from '../core/model.ts'
 import { floorRupee, money, whole } from '../core/money.ts'
-import { clears, present, settings, show, showExpenses, store, who as shownPerson } from '../ui/app.ts'
+import { boxOf, clears, present, settings, show, showExpenses, store, who as shownPerson } from '../ui/app.ts'
 import { CategoryGlasses, DayCalendar, Dial, MonthBars, SplitCard, TrendCard, type DialPart } from '../charts/charts.tsx'
 import { MonthDropdown, PersonPicker, useHoldForMonth, type MonthChoice } from '../ui/dropdown.tsx'
 import { hexOfBudget, Pour, budgetTitle, titleOf } from '../ui/liquid.tsx'
-import { BudgetPicture, Button, Card, Chevron, cx, fit, hexOfChoice, Pill, Sign, StepButton } from '../ui/parts.tsx'
+import { AppIcon, BudgetPicture, Button, Card, Chevron, cx, fit, hexOfChoice, Pill, Sign, StepButton } from '../ui/parts.tsx'
+import { hasReview } from '../core/review.ts'
+import { openReview, reviewName } from '../ui/review.ts'
 import { readLayout } from '../ui/sections.ts'
 import { colour, ink } from '../ui/theme.ts'
 import { ScrollPage } from '../ui/topbar.tsx'
@@ -30,7 +32,7 @@ export const MonthSteps = ({ start, choice, onShow }: { start: number; choice: M
     <StepButton later onClick={sameMonth(start, Date.now()) ? undefined : () => onShow(addMonths(start, 1))} />
   </div>
 
-/** One month in charts: what is left, where it went, and how it compares. Someone's page is about their own budget. "All" uses the budget for all, never a sum of the others. */
+/** One month in charts: what is left, where it went, and how it compares. Someone's page is about their own budget. "All" uses the budget for all, or without one everyone's own added up. */
 export function Overview() {
   const who = shownPerson(), now = Date.now(), [month, setMonth] = useState<number>(), [picked, setPicked] = useState<string>(), [compared, setCompared] = useState<number>(), page = useRef<HTMLDivElement>(null)
   const start = month ?? monthRange(now).from, moment = month ? monthRange(month).to - 1 : now, categoryID = picked && picked !== 'rest' ? picked : undefined
@@ -49,7 +51,9 @@ export function Overview() {
     <div ref={whose} class="col" style={{ gap: 14, padding: '0 16px 12px' }}>
       <div class="col" style={{ gap: 10 }}>
         <MonthSteps start={start} choice={shownMonth} onShow={go} />
-        <div data-land ref={shown}><Hero who={who} main={main} pace={pace} spent={spent} start={start} moment={moment} picked={picked} pick={pick} pour={pour} /></div>
+        <div style={{ position: 'relative' }}><div data-land ref={shown}><Hero who={who} main={main} pace={pace} spent={spent} start={start} moment={moment} picked={picked} pick={pick} pour={pour} /></div>
+          {/* In the free corner beside the ring, so nothing moves for it. */}
+          {month && settings.review.value > 0 && hasReview(store, start, who) && <Button label={reviewName(start)} class="review-button circle fade" style={{ position: 'absolute', right: 0, top: 0 }} onClick={(e: MouseEvent) => openReview(start, boxOf(e.currentTarget as Element))}><AppIcon name="review" size={22} glow={colour(0xC5B4FF)} /></Button>}</div>
         <Summary pace={pace} f={f} spent={spent} month={month} who={who} />
       </div>
       {readLayout(settings.sections.value).filter(s => !s.hidden).map(({ section }) => {
@@ -85,7 +89,7 @@ function Hero({ who, main, pace, spent, start, moment, picked, pick, pour }: { w
   const chosen: DialPart | undefined = picked && picked !== 'rest' ? { id: picked, name: store.name('categories', picked), paise: totals.find(t => t.id === picked)?.paise ?? 0, color: colorOf(picked) } : parts.find(p => p.id === picked)
   const over = !!pace && pace.left < 0, level = chosen ? chosen.paise / Math.max(all, 1) : pace ? Math.max(pace.left, 0) / Math.max(pace.limit, 1) : 0, color = chosen?.color ?? (main ? colour(hexOfBudget(main)) : 'var(--ink)')
   const tap = () => {
-    if (!chosen) return editBudget(main ?? { person: who }, start)
+    if (!chosen) return editBudget(main && main.id !== togetherID ? main : { person: who }, start)
     if (chosen.id === 'rest') return pick('rest')
     open({ ...asked(who, chosen.id), ...(first !== month.from ? { when: 'custom' as const, from: first, to: moment } : { from: start }) })
   }
@@ -96,7 +100,7 @@ function Hero({ who, main, pace, spent, start, moment, picked, pick, pour }: { w
         {chosen ? <><span class="small m">{shortened(chosen.name, 18)}</span><Big text={money(chosen.paise)} /><span class="small m">{Math.round(chosen.paise / Math.max(all, 1) * 100)}% {first !== month.from ? `since ${dayMonth(first, true)}` : 'of spending'}</span>
           {chosen.id !== 'rest' && <span class="caption b row" style={{ gap: 4 }}>Open<Sign name="right" size={10} weight={1.7} /></span>}</>
           : <><span class="small m">{!pace ? 'Spent' : over ? 'Over budget' : 'Left'}</span><Big text={money(pace ? Math.abs(pace.left) : spent)} red={over} />
-            {main ? <><span class="small m">of {money(main.paise)}</span>{main.period !== 1 && <span class="caption m">{lengthName(main)}</span>}</> : <span class="pill on small b" style={{ height: 32, padding: '0 14px', marginTop: 4 }}>Set a budget</span>}</>}
+            {main ? <><span class="small m">of {money(main.paise)}</span>{main.id === togetherID ? <span class="caption m">all budgets together</span> : main.period !== 1 && <span class="caption m">{lengthName(main)}</span>}</> : <span class="pill on small b" style={{ height: 32, padding: '0 14px', marginTop: 4 }}>Set a budget</span>}</>}
       </span>
     </Button>
   </Dial>

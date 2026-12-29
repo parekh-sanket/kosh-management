@@ -1,7 +1,9 @@
 import { effect, signal, type Signal } from '@preact/signals'
 import type { ComponentChildren, VNode } from 'preact'
 import { newFilter, type Filter } from '../core/filter.ts'
-import type { Expense, Lists } from '../core/model.ts'
+import { dayTitle } from '../core/dates.ts'
+import { brief, shortened, type Expense, type Lists } from '../core/model.ts'
+import { money } from '../core/money.ts'
 import { Store } from '../core/store.ts'
 import { PhoneDisk } from '../core/disk.ts'
 import { layoutText, readLayout, type Section } from './sections.ts'
@@ -31,7 +33,7 @@ function setting<T>(name: string, first: T, read = (v: T) => v): Signal<T> {
 export const prefs = { read: () => Object.fromEntries([...all].map(([name, s]) => [name, s.read()])), write: (name: string, text: string) => all.get(name)?.write(text), usual: (name: string) => all.get(name)?.usual }
 const oneOf = <T>(all: readonly T[], first: T) => (v: T) => all.includes(v) ? v : first
 export const homeTops = ['Ball', 'Glasses', 'Line'] as const, cardsPerRow = [2, 3, 4] as const
-export const suggestedCounts = [0, 2, 3, 4, 6, 8], noteCounts = [0, 3, 5, 8, 10, 15], speeds = [0, .6, 1, 1.5, 2], warnChoices = [0, 50, 60, 70, 80, 90]
+export const suggestedCounts = [0, 2, 3, 4, 6, 8], noteCounts = [0, 3, 5, 8, 10, 15], speeds = [0, .6, 1, 1.5, 2], reviewCounts = [0, 1, 2, 3, 99], warnChoices = [0, 50, 60, 70, 80, 90]
 export const settings = {
   appearance: setting<Look>('appearance', 'Dark', oneOf(['Light', 'Dark', 'Auto'], 'Dark')),
   /** How long animations take: 1 is as in the iPhone app, 2 is twice as long. */
@@ -41,6 +43,10 @@ export const settings = {
   suggested: setting<number>('homeSuggestedCards', 3, oneOf(suggestedCounts, 3)),
   /** A light tick under the finger for every key. */
   vibration: setting<boolean>('vibration', true, v => v !== false),
+  /** What comes out of the camera after saving. */
+  message: setting<boolean>('messageAfterSaving', true, v => v !== false),
+  /** The review of last month: 0 is off, everywhere. Else how often it opens by itself in the first days of a month. */
+  review: setting<number>('monthReview', 3, oneOf(reviewCounts, 3)),
   notes: setting<number>('noteSuggestions', 5, oneOf(noteCounts, 5)),
   warnAt: setting<number>('warnAt', 80, oneOf(warnChoices, 80)),
   /** The order of the Overview, like "months,trend,-calendar". */
@@ -54,21 +60,21 @@ store.warnAt = () => settings.warnAt.value
 
 export type Screen = 'Home' | 'Overview' | 'Budgets' | 'History'
 /** Where the next screen grows out of, in points on the screen. */
-export interface Origin { x: number; y: number; width: number; height: number; color: string; radius: number }
+export interface Origin { x: number; y: number; width: number; height: number; color: string; radius: number; /** For the message at the top: the middle of its amount. The page comes down out of it, together with the amount. */ amount?: number; /** And how high it is. */ size?: number }
 /** A new expense, or an existing one to edit. */
 export interface Entry { id: number; categoryID: string; person: string; existing?: Expense; paise?: number; origin?: Origin }
 
 export const screen = signal<Screen>('Home')
 export const entry = signal<Entry | undefined>(undefined)
 const chosen = `${space}.chosen`
-let kept: [string?, boolean?] = []
-try { const was = JSON.parse(localStorage.getItem(chosen) ?? '[]'); if (Array.isArray(was)) kept = [typeof was[0] === 'string' ? was[0] : undefined, was[1] === true] } catch { /* Starts as new. */ }
+let kept: string | undefined
+try { const was = JSON.parse(localStorage.getItem(chosen) ?? '[]'); if (Array.isArray(was) && typeof was[0] === 'string') kept = was[0] } catch { /* Starts as new. */ }
 /** The person last chosen at the top right. It only changes when you choose someone, and is still there the next time the app opens.
     Undefined is the first one in the list. Only for this phone, so it is not one of the settings that are copied. */
-export const person = signal<string | undefined>(kept[0])
-/** Whether "All" is chosen. Home still needs one person, and keeps showing the last one. */
-export const everyone = signal(!!kept[1])
-effect(() => { const now = [person.value ?? null, everyone.value]; try { if (now[0] || now[1]) localStorage.setItem(chosen, JSON.stringify(now)); else localStorage.removeItem(chosen) } catch { /* Kept until the app closes. */ } })
+export const person = signal<string | undefined>(kept)
+/** Whether "All" is chosen. It only shows what everyone spent: nothing is added or changed there. The app never opens with it, but with the last person. */
+export const everyone = signal(false)
+effect(() => { const now = person.value; try { if (now) localStorage.setItem(chosen, JSON.stringify([now])); else localStorage.removeItem(chosen) } catch { /* Kept until the app closes. */ } })
 /** Goes up when the open tab is tapped again: that page drops its filters. */
 export const clears = signal(0)
 export const filter = signal<Filter>(newFilter())
@@ -77,12 +83,26 @@ let count = 0
 export const newKey = () => ++count
 /** Whose spending every page shows. Undefined is all people together. */
 export const who = () => everyone.value || store.active('people').length < 2 ? undefined : store.usable('people', person.value)
-/** The one person Home shows. */
+/** Whether the pages show everyone together. */
+export const isAll = () => who() === undefined && store.active('people').length > 1
+/** The person last chosen, or the first one. */
 export const someone = () => store.usable('people', person.value)
 export function show(id: string | undefined) { everyone.value = id === undefined; if (id !== undefined) person.value = id }
 export function firstPerson() { person.value = undefined; everyone.value = false }
+/** From "All" nothing is saved. It asks for whom first, goes to that person, and then opens the add page. Without a category it starts with the one they used last. */
+export function addFor(categoryID?: string, more: Partial<Entry> = {}) {
+  const category = store.category(categoryID), people = store.active('people').flatMap(p => { const start = category ? store.belongs(category, p.id) && category.id : store.quickCategory(p.id); return start ? [{ p, start }] : [] })
+  if (!people.length) { tell('Please check', 'There are no categories yet. Add one on Home first.'); return }
+  question.value = { title: 'Who is this expense for?', text: 'All only shows everything together. Choose someone to add it.', buttons: [...people.map(({ p, start }) => ({ name: shortened(p.name, 20), run: () => { show(p.id); add(start, p.id, more) } })), { name: 'Cancel' }] }
+}
+/** Changing an expense from "All" goes to the person it belongs to first. */
+export function change(e: Expense, run: () => void) {
+  if (!isAll()) { run(); return }
+  const name = store.name('people', e.person), category = brief(store.name('categories', e.categoryID))
+  question.value = { title: `${money(e.paise)} for ${category}`, text: `${[brief(name), dayTitle(e.date), brief(store.name('payments', e.payment))].join(', ')}${e.note ? `. ${shortened(e.note, 60)}` : ''}`, buttons: [{ name: 'Close' }, { name: `Switch to ${shortened(name, 14)}`, run: () => { show(e.person); run() } }] }
+}
 export function add(categoryID: string, person: string, more: Partial<Entry> = {}) { calm(300); entry.value = { id: newKey(), categoryID, person, ...more } }
-export function edit(e: Expense, origin?: Origin) { add(e.categoryID, e.person, { existing: e, ...(origin ? { origin } : {}) }) }
+export function edit(e: Expense, origin?: Origin) { change(e, () => add(e.categoryID, e.person, { existing: e, ...(origin ? { origin } : {}) })) }
 /** Opens History with these expenses. */
 export function showExpenses(wanted: Filter) { closeLayers(); show(wanted.person); filter.value = wanted; screen.value = 'History' }
 
@@ -134,6 +154,8 @@ export function boxOf(el: Element): Box {
   const at = el.getBoundingClientRect(), app = root().getBoundingClientRect(), scale = app.width / root().offsetWidth || 1
   return { x: (at.left - app.left) / scale, y: (at.top - app.top) / scale, width: at.width / scale, height: at.height / scale }
 }
+/** Asks before an expense is deleted, the same everywhere. */
+export const askDelete = (e: Expense, run: () => void) => confirm(`Delete ${money(e.paise)}${e.note ? ` for ${shortened(e.note, 40)}` : ''}?`, undefined, 'Delete', run)
 export const originOf = (el: Element, color: string, radius: number): Origin => ({ ...boxOf(el), color, radius })
 /** How much of the bottom of the screen the keyboard covers. The page itself stays as high as it is. */
 export const covered = signal(0)
