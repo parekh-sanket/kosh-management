@@ -86,6 +86,24 @@ test('internet lost halfway goes on from there', async () => {
   const sent = cloud.writes; assert(sent > 400 && sent < 1500); cloud.left = Infinity; await a.sync(); assert(cloud.writes < 1700)
   const b = await phone(cloud); cloud.left = 2; await assert.rejects(b.sync()); assert.equal(b.store.table.size, 0); cloud.left = Infinity; await b.sync(); await equal(a, b); assert.equal(b.store.table.size, 1500)
 })
+test('years to fetch: a lost connection goes on from there, and nothing new writes nothing', async () => {
+  const cloud = new MemoryCloud(), a = await phone(cloud), saved = readBackup(backupText(a.store)), rows = Array.from({ length: 6000 }, (_, i) => ({ ...spend(a.store, 1 + i % 900, { date: Date.now() - i * 7_000_000, note: `n${i}` }), made: 1, changed: 1 }))
+  await a.store.restore({ ...saved, rows }); await a.sync(); await a.sync()
+  const b = await phone(cloud), all = cloud.docs.size; cloud.reads = 0
+  // Lost five times. In between something changes there, something is deleted, and something is added here.
+  for (let n = 0; n < 5; n++) {
+    cloud.left = 3; await assert.rejects(b.sync()); assert.equal(b.store.table.size, n > 2 ? 1 : 0); cloud.left = Infinity
+    if (n === 1) { await tick(); a.store.save({ ...rows[0]!, paise: 77 }); a.store.delete(a.store.table.get(rows[5000]!.id)!); await a.sync() }
+    if (n === 2) b.store.save(spend(b.store, 5, { note: 'here' }))
+  }
+  await b.sync(); await a.sync(); await b.sync(); await equal(a, b)
+  assert.equal(b.store.table.size, 6000); assert.equal(b.store.table.get(rows[0]!.id)!.paise, 77); assert(cloud.reads < all + 400, `${cloud.reads} read, ${all} there`)
+  let writes = 0; const state = structuredClone(b.state); await sync(b.store, cloud, state, async () => { writes++ }); assert.equal(writes, 0)
+  // Another account never gets what was fetched for this one.
+  const c = await phone(cloud); cloud.left = 3; await assert.rejects(c.sync()); cloud.left = Infinity
+  const other = new MemoryCloud(); await sync(c.store, other, newState('v', 'v@example.com'), async () => {}); assert.equal(c.store.table.size, 0)
+})
+
 test('a backup that is restored replaces the copy online too', async () => {
   const cloud = new MemoryCloud(), a = await phone(cloud), e = spend(a.store, 100); a.store.save(e); await a.sync(); const file = backupText(a.store); await tick()
   const late = spend(a.store, 999); a.store.save(late); a.store.save({ ...e, paise: 500 }); await a.sync(); const b = await phone(cloud); await b.sync()
@@ -116,8 +134,8 @@ test('three phones doing anything at any time end up the same', async () => {
         case 5: s.performUndo(); break
         case 6: s.saveItem(one(['categories', 'people', 'payments'] as const), { id: newID(), name: 'N' + random(8), icon: 'bag', archived: false, people: [] } as never); break
         case 7: { const kind = one(['categories', 'people', 'payments'] as const); s.removeItem(kind, one(s.active(kind))); break }
-        case 8: s.saveBudget({ id: newID(), paise: 100 + random(9999), period: 1, ...(random(2) ? { person } : {}), ...(random(2) && own.length ? { categoryID: one(own).id } : {}) }); break
-        case 9: if (s.data.budgets.length && random(3)) { const b = one(s.data.budgets), from = 24300 + random(20); s.planBudget(b, 100 + random(9999), from, random(2) ? from + b.period + random(5) : undefined) } else if (random(2)) s.planBudget({ id: newID(), paise: 0, period: 0, first: 20270101 + random(14), last: 20270115 + random(14), person }, 500, 0, undefined); break
+        case 8: s.saveBudget({ id: newID(), paise: 100 + random(9999), period: 1, ...(random(3) ? {} : { day: 2 + random(30) }), ...(random(2) ? { person } : {}), ...(random(2) && own.length ? { categoryID: one(own).id } : {}) }); break
+        case 9: if (s.data.budgets.length && random(3)) { const b = one(s.data.budgets), from = 24300 + random(20); s.planBudget(b.period === 1 && !random(3) ? { ...b, day: 1 + random(31) } : b, 100 + random(9999), from, random(2) ? from + b.period + random(5) : undefined) } else if (random(2)) s.planBudget({ id: newID(), paise: 0, period: 0, first: 20270101 + random(14), last: 20270115 + random(14), person }, 500, 0, undefined); break
         case 12: if (s.data.budgets.length) s.deleteBudget(one(s.data.budgets)); break
         case 10: s.arrange(person, [...own].sort(() => random(3) - 1)); break
         case 11: s.reorder('categories', [...s.active('categories')].reverse())

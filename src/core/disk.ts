@@ -41,7 +41,7 @@ const finished = (tx: IDBTransaction) => new Promise<void>((ok, no) => { tx.onco
 export const kept = 7
 /** How long to wait for the phone before trying again, in milliseconds. Writing everything at once may take longer. */
 const patience = { read: 1_200, write: 6_000, all: 60_000 }
-class Silent extends Error { constructor() { super('Your iPhone does not answer. Close the app and open it again.') } }
+class Silent extends Error { constructor() { super('Your phone does not answer. Close the app and open it again.') } }
 /** The answer, or `Silent` when it takes too long. */
 export function within<T>(ms: number, work: Promise<T>) {
   let timer: ReturnType<typeof setTimeout> | undefined

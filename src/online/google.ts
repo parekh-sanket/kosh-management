@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app'
 import { browserLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, indexedDBLocalPersistence, initializeAuth, signInWithCredential, signInWithPopup, signOut } from 'firebase/auth'
-import { firebase, googleClient } from './config.ts'
+import { firebase, googleClient, leftAt } from './config.ts'
 
 // Google's own sign-in. It is big, so it is only loaded by those who use the copy online.
 
@@ -12,16 +12,19 @@ const person = (): Person | undefined => { const u = auth.currentUser; return u 
 export async function current() { await auth.authStateReady(); return person() }
 export async function enter() { const google = new GoogleAuthProvider(); google.setCustomParameters({ prompt: 'select_account' }); await signInWithPopup(auth, google); return person()! }
 
-// MARK: On the Home Screen of an iPhone
+// MARK: On the Home Screen
 
-/** There, a second window cannot tell the app who signed in, and Firebase's own page forgets how it began. So the app opens Google's
+/** There, a second window cannot always tell the app who signed in, and Firebase's own page forgets how it began. So the app opens Google's
     page itself. Google comes back to the app's address, with a proof of who signed in behind the #, which is never sent to a server. */
-export const inside = (navigator as { standalone?: boolean }).standalone === true && location.protocol === 'https:'
+const android = !('standalone' in navigator) && matchMedia('(pointer: coarse) and (display-mode: standalone)').matches
+export const inside = ((navigator as { standalone?: boolean }).standalone === true || android) && location.protocol === 'https:'
 const asked = 'google.asked', fresh = () => [...crypto.getRandomValues(new Uint8Array(24))].map(n => n.toString(16).padStart(2, '0')).join('')
 export function goToGoogle() {
   const state = fresh(), nonce = fresh()
   localStorage.setItem(asked, JSON.stringify({ state, nonce, at: Date.now() }))
   const page = `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: googleClient, redirect_uri: `${location.origin}/__/auth/handler`, response_type: 'id_token', scope: 'openid email', prompt: 'select_account', state, nonce })}`
+  // An Android stays in the same window. It remembers how far to go back afterwards, so that the back button never shows Google's page again.
+  if (android) { history.pushState(history.state, ''); localStorage.setItem(leftAt, String(history.length)); addEventListener('pageshow', e => { if (e.persisted) location.reload() }, { once: true }); location.assign(page); return null }
   // In its own window, so the app stays as it is below.
   const own = window.open(page, '_blank')
   if (!own) location.assign(page)

@@ -4,7 +4,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { addDays, addMonths, dayOf, daysInMonth, firstWeekday, monthName, monthRange, monthYear, movedTo, MONTHS, sameDay, shortDayTitle, startOfDay, WEEKDAYS, weekdayOf, year, yearRange } from '../core/dates.ts'
 import { money, shortMoney } from '../core/money.ts'
 import type { Query } from '../core/model.ts'
-import { boxOf, calm, closePanel, panel, store, twice as gap } from './app.ts'
+import { across, boxOf, calm, closePanel, panel, store, twice as gap } from './app.ts'
 import { moves, still, swallowTap, useHold } from './motion.ts'
 import { BadgeIcon, Button, ChoiceIcon, Chevron, cx, peopleOptions, Sign, StepButton, Tick, type Option } from './parts.tsx'
 
@@ -26,9 +26,9 @@ export function DropdownButton({ label, width, twice, draw, class: c, style, nam
 }
 
 /** Pictures with the name below for many choices, or a list. */
-export function Options<T>({ options, value, onPick, tiles }: { options: Option<T>[]; value: T; onPick: (v: T) => void; tiles?: boolean }) {
+export function Options<T>({ options, value, onPick, tiles, extra }: { options: Option<T>[]; value: T; onPick: (v: T) => void; tiles?: boolean; extra?: ComponentChildren }) {
   const pick = (v: T) => { closePanel(); calm(); onPick(v) }
-  return tiles ? <div class="grid3" style={{ gap: 6 }}>
+  return tiles ? <div class="grid3" style={{ gap: 6 }}>{extra}
     {options.map(o => <PanelTile key={String(o.value)} name={o.title} on={o.value === value} icon={<BadgeIcon badge={o.badge} size={42} />} onClick={() => pick(o.value)} />)}
   </div> : <div class="col" style={{ gap: 4 }}>
     {options.map(o => <Button key={String(o.value)} aria-pressed={o.value === value} class={cx('row b tile', o.value === value && 'lit')} style={{ gap: 10, minHeight: 50, padding: `0 14px 0 ${o.badge ? 9 : 16}px` }} onClick={() => pick(o.value)}>
@@ -38,8 +38,10 @@ export function Options<T>({ options, value, onPick, tiles }: { options: Option<
 export const PanelTile = ({ name, on, icon, onClick }: { name: string; on?: boolean; icon: ComponentChildren; onClick: () => void }) =>
   <Button aria-pressed={!!on} class={cx('col tile', on && 'lit')} style={{ gap: 6, alignItems: 'center', justifyContent: 'center', minHeight: 84, padding: '0 6px' }} onClick={onClick}>{icon}<span class="small one" style={{ maxWidth: '100%' }}>{name}</span></Button>
 
-export function Dropdown<T>({ options, value, onPick, tiles, reset, clears, label, class: c, style, name }: {
+export function Dropdown<T>({ options, value, onPick, tiles, extra, reset, clears, label, class: c, style, name }: {
   options: Option<T>[]; value: T; onPick: (v: T) => void; tiles?: boolean
+  /** A picture of its own before the others, like one to add something. */
+  extra?: ComponentChildren
   /** The choice that means no filter. A double tap goes back to it. */
   reset?: { to: T }
   /** Also puts a clear button on the right end, where a filled pill shows its cross. */
@@ -47,7 +49,7 @@ export function Dropdown<T>({ options, value, onPick, tiles, reset, clears, labe
   label: (title: string, open: boolean) => ComponentChildren; class?: string; style?: object; name?: string
 }) {
   const clear = reset && (() => onPick(reset.to)), title = options.find(o => o.value === value)?.title ?? 'Choose'
-  const button = <DropdownButton label={open => label(title, open)} width={tiles ? 332 : 226} twice={clear} draw={() => <Options options={options} value={value} onPick={onPick} {...(tiles ? { tiles } : {})} />} {...(c ? { class: c } : {})} {...(style ? { style } : {})} {...(name ? { name } : {})} />
+  const button = <DropdownButton label={open => label(title, open)} width={tiles ? 332 : 226} twice={clear} draw={() => <Options options={options} value={value} onPick={onPick} {...(tiles ? { tiles } : {})} extra={extra} />} {...(c ? { class: c } : {})} {...(style ? { style } : {})} {...(name ? { name } : {})} />
   return clears ? <span style={{ position: 'relative', display: 'block', flex: 'none' }}>{button}<button type="button" aria-label="Clear filter" style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 44 }} onClick={clear} /></span> : button
 }
 
@@ -103,7 +105,7 @@ export function PersonPicker({ value, onPick, all, keeping, compact }: { value: 
   const people = store.active('people', keeping)
   if (people.length < 2) return null
   const options = peopleOptions(people, all), at = options.findIndex(o => o.value === value)
-  const inside = (id: string | undefined, name: string) => <><ChoiceIcon choice={people.find(p => p.id === id)} size={30} />{!compact && <span class="b one" style={{ maxWidth: 110 }}>{name}</span>}</>
+  const inside = (id: string | undefined, name: string) => <><ChoiceIcon choice={people.find(p => p.id === id)} size={30} />{!compact && <span class="b one" style={{ maxWidth: Math.max(62, across(110)) }}>{name}</span>}</>
   // The one before lies above it and the next one below, out of sight until it is swiped.
   const beside = (way: number) => { const o = options.at((at + way) % options.length)!; return <span class="row" aria-hidden="true" style={{ position: 'absolute', left: 0, top: way * apart, bottom: -way * apart, gap: 8, whiteSpace: 'nowrap' }}>{inside(o.value, o.title)}</span> }
   return <Flick options={options} value={value} onPick={onPick}><Dropdown options={options} value={value} onPick={onPick} reset={{ to: store.usable('people') }} name={`Person: ${value ? store.name('people', value) : 'All'}`}
@@ -122,7 +124,7 @@ export function MonthGrid({ month, week, cell }: { month: number; week?: number;
   </div>
 }
 /** Picks a day up to today, or with `after` any day from that one on. A dot marks the days on which this person, or anyone, spent something. */
-function CalendarPicker({ date, person, onPick, after }: { date: number; person: string | undefined; onPick: (at: number) => void; after?: number | undefined }) {
+export function CalendarPicker({ date, person, onPick, after }: { date: number; person: string | undefined; onPick: (at: number) => void; after?: number | undefined }) {
   const [month, setMonth] = useState(monthRange(date).from), now = Date.now(), latest = after === undefined && month === monthRange(now).from, days = useEnter(month, (a, b) => b - a)
   const spent = store.bars(person ? { person } : {}, monthRange(month), 'day')
   const step = (sign: string, name: string, by: number, off = false) => <Button label={name} disabled={off} class="circle" style={{ width: 44, height: 44, opacity: off ? .25 : 1 }} onClick={() => setMonth(addMonths(month, by))}><Sign name={sign} size={15} weight={2} /></Button>

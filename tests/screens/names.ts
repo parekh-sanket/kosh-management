@@ -1,31 +1,6 @@
-import { ok, openPhone, S, step, U } from './lib.ts'
+import { look, ok, openPhone, S, step, U } from './lib.ts'
 // Very long names of categories, people, ways to pay and notes, on every page: nothing may lie over something else, leave the screen, or be cut off without three dots.
-type P = Awaited<ReturnType<typeof openPhone>>
 const words = 'Groceries vegetables milk and everything else for the house', word = 'Wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww'
-/** Every piece of text that can be seen, with its real box. */
-const look = (p: P) => p.run<string[]>(`(()=>{
-  const app=document.getElementById('app'),wide=innerWidth,out=[],all=[],walk=document.createTreeWalker(app,NodeFilter.SHOW_TEXT)
-  for(let n;n=walk.nextNode();){
-    const e=n.parentElement;if(!n.data.trim()||e.closest('svg,.behind,.digits,[aria-hidden=true]')||!e.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue
-    const g=document.createRange();g.selectNodeContents(n);const r=g.getBoundingClientRect();let l=r.left,t=r.top,q=r.right,b=r.bottom,side=false,cut=''
-    for(let a=e;a&&a!==app;a=a.parentElement){const c=getComputedStyle(a),k=a.getBoundingClientRect();if(c.overflowX==='visible')continue
-      const scroll=/auto|scroll/.test(c.overflowX)&&a.scrollWidth>a.clientWidth+1;if(scroll)side=true
-      if(!scroll&&!side&&(q>k.right+1.5||l<k.left-1.5)&&(c.textOverflow!=='ellipsis'||/flex|grid/.test(c.display))&&c.webkitLineClamp==='none')cut||='cut without dots'
-      l=Math.max(l,k.left);q=Math.min(q,k.right);if(c.overflowY!=='visible'){t=Math.max(t,k.top);b=Math.min(b,k.bottom)}}
-    if(q-l<2||b-t<2||t>innerHeight||b<0)continue
-    const h=e.closest('button,.ask,.menu,.glass,.pill'),hb=h&&h.getBoundingClientRect();if(hb&&!cut&&(q>hb.right+1||l<hb.left-1||b>hb.bottom+3||t<hb.top-3))cut='out of its button'
-    if(/₹|^[\\d,.]+$/.test(n.data)&&!/[a-z]{3}/i.test(n.data)&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).textOverflow==='ellipsis')cut||='an amount is cut'
-    if(!side&&(q>wide-3||l<3))cut||='off the screen'
-    const x=Math.min(Math.max((l+q)/2,1),wide-1),top=document.elementFromPoint(x,Math.min(Math.max((t+b)/2,1),innerHeight-1));if(!top||!(top.contains(e)||e.contains(top)))continue
-    const name=n.data.trim().slice(0,22);if(cut)out.push(cut+': '+name);if(name.length<2)continue;all.push({e,l,t,r:q,b,name})}
-  for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){const a=all[i],c=all[j],w=Math.min(a.r,c.r)-Math.max(a.l,c.l),h=Math.min(a.b,c.b)-Math.max(a.t,c.t);if(w>2&&h>5&&a.e.closest('.scroll')===c.e.closest('.scroll')&&!a.e.contains(c.e)&&!c.e.contains(a.e))out.push('over each other: '+a.name+' / '+c.name)}
-  const seen=e=>{let r=e.getBoundingClientRect(),l=r.left,t=r.top,q=r.right,b=r.bottom;for(let a=e.parentElement;a&&a!==app;a=a.parentElement){const c=getComputedStyle(a);if(c.overflowX!=='visible'){const k=a.getBoundingClientRect();l=Math.max(l,k.left);q=Math.min(q,k.right);t=Math.max(t,k.top);b=Math.min(b,k.bottom)}}return{l,t,r:q,b}}
-  const parts=[...app.querySelectorAll('button,input[type=text],.circle')].filter(e=>!e.closest('[aria-hidden=true],.behind,.tap,.digits')&&e.tabIndex!==-1&&e.checkVisibility({opacityProperty:true,visibilityProperty:true})).map(e=>({e,...seen(e),name:(e.ariaLabel||e.placeholder||e.innerText||e.className).trim().slice(0,24)})).filter(p=>{if(p.r-p.l<3||p.b-p.t<3)return false;const top=document.elementFromPoint((p.l+p.r)/2,(p.t+p.b)/2);return top&&(p.e.contains(top)||top.contains(p.e))})
-  /* A page scrolls behind the bars, that is meant so. */const roll=e=>e.closest('.island,.scroll'),hits=(a,c)=>roll(a.e)===roll(c.e)&&Math.min(a.r,c.r)-Math.max(a.l,c.l)>2&&Math.min(a.b,c.b)-Math.max(a.t,c.t)>2&&!a.e.contains(c.e)&&!c.e.contains(a.e)
-  for(let i=0;i<parts.length;i++){for(let j=i+1;j<parts.length;j++)if(hits(parts[i],parts[j])&&!(getComputedStyle(parts[i].e).position==='absolute'&&parts[i].e.parentElement.contains(parts[j].e)))out.push('controls over each other: '+parts[i].name+' / '+parts[j].name);for(const a of all)if(hits(parts[i],a)&&!a.e.closest('.tabs,.bar'))out.push('text under a control: '+a.name+' / '+parts[i].name)}
-  // Buttons that push each other off, or stick out.
-  for(const e of app.querySelectorAll('button,.glass')){if(e.closest('.side,[aria-hidden=true],.behind,.island')||!e.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue;let s=false;for(let a=e.parentElement;a&&a!==app;a=a.parentElement)if(/auto|scroll/.test(getComputedStyle(a).overflowX)&&a.scrollWidth>a.clientWidth+1)s=true;const r=e.getBoundingClientRect();if(!s&&r.width&&r.width<wide&&r.bottom>0&&r.top<innerHeight&&(r.right>wide+1||r.left<-1))out.push('sticks out: '+(e.ariaLabel||e.innerText).slice(0,30))}
-  return [...new Set(out)].slice(0,6)})()`)
 const parts = [['words', words, 393], ['word', word, 393], ['small', words, 320], ['four', word, 375], ['huge', 'W'.repeat(300), 393], ['mixed', 'किराना और सब्ज़ी 🥦🧑‍🌾 ' + 'અનાજ '.repeat(40), 375]] as const
 const only = process.argv[2]
 /** `INSET=0` as a browser shows it, without a camera. `BIG=1` with amounts in crores. */
@@ -62,7 +37,7 @@ for (const [kind, name, width] of parts.filter(x => !only || x[0] === only)) for
     await step(p, 'changing in All', async () => { await app('a.show(undefined);a.edit([...s.table.all].at(-1))'); await ask('changing in All'); await app('a.show(ps[0].id)') })
     await step(p, 'deleting with a note', async () => { await app('a.askDelete([...s.table.all].findLast(e=>e.note),()=>{})'); await ask('deleting with a note') })
     await step(p, 'the same name', async () => { await app("s.saveItem('categories',{id:'new1',name:cs[0].name,icon:'tag',people:[],archived:false})"); await ask('the same name') })
-    await step(p, 'not set up', async () => { await app("const c=cs.find(c=>ps.some(x=>s.belongs(c,x.id))&&ps.some(x=>!s.belongs(c,x.id)));a.add(c.id,ps.find(x=>s.belongs(c,x.id)).id);window.other=ps.findIndex(x=>!s.belongs(c,x.id))"); await p.wait(700); await p.run("[...document.querySelectorAll('[role=dialog] button')].find(b=>/^Person/.test(b.ariaLabel||'')).click()"); await p.wait(500); await check('choosing a person'); await p.run("(()=>{const n=String(other+1)+' ';[...document.querySelectorAll('#app .menu button')].find(b=>(b.innerText||b.ariaLabel).trim().startsWith(n)).click()})()"); await ask('not set up'); await p.tap('Close', 700) })
+    await step(p, 'not set up', async () => { await app("const c=cs.find(c=>ps.some(x=>s.belongs(c,x.id))&&ps.some(x=>!s.belongs(c,x.id)));a.add(c.id,ps.find(x=>s.belongs(c,x.id)).id);window.other=ps.findIndex(x=>!s.belongs(c,x.id))"); await p.wait(700); await p.run("[...document.querySelectorAll('[role=dialog] button')].find(b=>/^Person/.test(b.ariaLabel||'')).click()"); await p.wait(500); await check('choosing a person'); await p.run("(()=>{const n=String(other+1)+' ';[...document.querySelectorAll('#app .menu button')].find(b=>(b.innerText||b.ariaLabel).trim().startsWith(n)).click()})()"); await p.wait(600); ok(`${kind}, not set up: goes on without a question`, !await p.run("!!document.querySelector('.ask')")); await check('not set up'); await p.tap('Close', 700) })
     await step(p, 'typing', async () => {
       await app('a.add(cs[0].id,ps[0].id)'); await p.wait(800); await p.tap('Add a note', 400); await p.type(name + name + name); ok(`${kind}: a note stops at 120`, await p.run("document.activeElement.value.length<=120")); await check('typing a note'); await p.tap('Finish note', 500); await check('a typed note'); for (const k of '55') await p.tap(k, 60); await p.tap('Done', 1300); await check('message with a note'); await p.wait(4300)
       await p.tap('History', 900); await p.run("[...document.querySelectorAll('#app button')].find(b=>/^Search/.test(b.ariaLabel||'')).click()"); await p.wait(600); await p.run("document.querySelector('#app input[type=text]').focus()"); await p.type(name); await p.wait(500); await check('searching for it')

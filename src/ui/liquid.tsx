@@ -2,9 +2,9 @@ import { useEffect, useId, useRef } from 'preact/hooks'
 import { wideMonth } from '../core/dates.ts'
 import { budgetPace, togetherID, warning, type CardBudget } from '../core/insights.ts'
 import { hexOf, type Budget } from '../core/model.ts'
-import { lengthName } from '../core/plan.ts'
+import { daysOf, lengthName, limitNote } from '../core/plan.ts'
 import { money, shortMoney, whole } from '../core/money.ts'
-import { isAll, settings, store } from './app.ts'
+import { across, isAll, settings, store } from './app.ts'
 import { dash, glide } from './motion.ts'
 import { Amount, AppIcon, BudgetPicture, cx, hexOfChoice, Sign } from './parts.tsx'
 import { colour } from './theme.ts'
@@ -86,12 +86,12 @@ export function BudgetGlass({ budget: b, wide, pour, now }: { budget: Budget; wi
     <div class="col" style={{ height: h, padding: wide ? 18 : 14, gap: wide ? 0 : 1, position: 'relative', whiteSpace: 'nowrap', textAlign: 'left' }}>
       {wide ? <>
         <div class="row" style={{ gap: 11 }}>{picture}
-          <span class="col grow" style={{ gap: 1 }}><span class="b one">{b.categoryID ? budgetTitle(b.categoryID, b.person) : 'All spending'}</span><span class="small m">{b.id === togetherID ? 'All budgets together' : b.period === 1 ? wideMonth(now) : lengthName(b)}</span></span>
+          <span class="col grow" style={{ gap: 1 }}><span class="b one">{b.categoryID ? budgetTitle(b.categoryID, b.person) : 'All spending'}</span><span class="small m">{b.id === togetherID ? 'All budgets together' : b.day ? daysOf(b, now) : b.period === 1 ? wideMonth(now) : lengthName(b)}</span></span>
           <span class={cx('small', over ? 'red' : 'm')}>{{ over: 'Over', fast: 'Going fast', onTrack: 'On track' }[pace.state]}</span>
         </div>
         <span class="grow" />
         <span class={cx('small', over ? 'red' : 'soft s80')}>{over ? 'Over by' : 'Left'}</span>
-        <Amount paise={amount} size={42} max={300} class={over ? 'red' : ''} />
+        <Amount paise={amount} size={42} max={across(300)} class={over ? 'red' : ''} />
         <div class="row small soft s80"><span class="grow">of {money(b.paise)}</span><span>{pace.aDay > 0 ? `${money(pace.aDay)} a day is safe` : `${pace.daysLeft} ${pace.daysLeft === 1 ? 'day' : 'days'} to go`}</span></div>
       </> : <>
         <div class="row" style={{ alignItems: 'flex-start' }}>{picture}<span class="grow" />
@@ -100,7 +100,7 @@ export function BudgetGlass({ budget: b, wide, pour, now }: { budget: Budget; wi
         <span class="grow" />
         <span class="small one">{b.categoryID ? store.name('categories', b.categoryID) : 'All spending'}</span>
         <span class={cx('heading b', over && 'red')}>{whole(amount)} {over ? 'over' : 'left'}</span>
-        <span class="caption soft s80">of {money(b.paise)}{b.period === 1 ? '' : `, ${b.period ? lengthName(b).toLowerCase() : lengthName(b)}`}</span>
+        <span class="caption soft s80">of {money(b.paise)}{limitNote(b, now)}</span>
       </>}
     </div>
   </>

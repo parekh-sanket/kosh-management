@@ -70,6 +70,7 @@ Did you find a security problem? Please do not put the details in a public issue
 | `node tests/screens/saving.ts` | What happens after Done, from every page |
 | `node tests/screens/closing.ts` | Closing in one piece, and opening something right after |
 | `node tests/screens/people.ts` | Swiping to the next person, on every page |
+| `node tests/screens/years.ts` | Ten years of expenses on a slow phone: every page answers at once |
 | `node tests/screens/opening.ts` | Opening with slow or no internet, missing files and updates. Run `npm run build` first |
 | `node tests/screens/analysis.ts` | The numbers of Analysis on the screen, on three different days |
 | `node tests/screens/choices.ts` | Own dates, one person, and a category deleted while it is chosen |

@@ -70,7 +70,7 @@ const chosen = `${space}.chosen`
 let kept: string | undefined
 try { const was = JSON.parse(localStorage.getItem(chosen) ?? '[]'); if (Array.isArray(was) && typeof was[0] === 'string') kept = was[0] } catch { /* Starts as new. */ }
 /** The person last chosen at the top right. It only changes when you choose someone, and is still there the next time the app opens.
-    Undefined is the first one in the list. Only for this phone, so it is not one of the settings that are copied. */
+    Undefined is Me. Only for this phone, so it is not one of the settings that are copied. */
 export const person = signal<string | undefined>(kept)
 /** Whether "All" is chosen. It only shows what everyone spent: nothing is added or changed there. The app never opens with it, but with the last person. */
 export const everyone = signal(false)
@@ -85,7 +85,7 @@ export const newKey = () => ++count
 export const who = () => everyone.value || store.active('people').length < 2 ? undefined : store.usable('people', person.value)
 /** Whether the pages show everyone together. */
 export const isAll = () => who() === undefined && store.active('people').length > 1
-/** The person last chosen, or the first one. */
+/** The person last chosen, or Me. */
 export const someone = () => store.usable('people', person.value)
 export function show(id: string | undefined) { everyone.value = id === undefined; if (id !== undefined) person.value = id }
 export function firstPerson() { person.value = undefined; everyone.value = false }
@@ -161,6 +161,10 @@ export const originOf = (el: Element, color: string, radius: number): Origin => 
 export const covered = signal(0)
 /** Whether a keyboard on the screen covers the keypad. A computer has none. */
 export const touch = matchMedia('(pointer: coarse)').matches
+/** How wide the app is, and how much lower it is than on an iPhone 15 Pro, which every page is drawn for: 0, or less than that. */
+export const wide = signal(393), room = signal(0)
+/** A width that is right on an iPhone 15 Pro, on this phone: less when it is narrower. */
+export const across = (width: number) => width - Math.max(0, 393 - wide.value)
 /** Any iPhone or iPad. Only there a page can be put on the Home Screen this way. */
 export const iPhone = touch && 'standalone' in navigator
 export type { Lists }

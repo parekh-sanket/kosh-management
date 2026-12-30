@@ -45,8 +45,10 @@ export function readBackup(json: string, now = Date.now()): Saved {
     return { id: text(e.id).toUpperCase(), paise, categoryID: text(e.categoryID).toUpperCase(), person: text(e.person), payment: text(e.payment), date: time(e.date), note: typeof e.note === 'string' ? e.note : '' }
   })
   const budgets = list(box.budgets).map((b): Budget => {
+    // Only a monthly budget has a day.
+    if (b.period !== 1) delete b.day
     if (!goodBudget(b)) throw new Error('A budget in this file is wrong.')
-    return { id: text(b.id).toUpperCase(), paise: b.paise, period: b.period, ...(b.amounts ? { amounts: b.amounts.map(({ from, paise }) => ({ from, paise })) } : {}), ...(b.period ? {} : { first: b.first!, last: b.last! }), ...(typeof b.person === 'string' ? { person: b.person } : {}), ...(typeof b.categoryID === 'string' ? { categoryID: b.categoryID.toUpperCase() } : {}) }
+    return { id: text(b.id).toUpperCase(), paise: b.paise, period: b.period, ...(b.day ? { day: b.day } : {}), ...(b.amounts ? { amounts: b.amounts.map(({ from, paise }) => ({ from, paise })) } : {}), ...(b.period ? {} : { first: b.first!, last: b.last! }), ...(typeof b.person === 'string' ? { person: b.person } : {}), ...(typeof b.categoryID === 'string' ? { categoryID: b.categoryID.toUpperCase() } : {}) }
   })
   for (const all of [people, payments, categories, expenses, budgets]) if (new Set(all.map(i => i.id)).size !== all.length) throw new Error('Something is in this file twice.')
 

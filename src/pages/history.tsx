@@ -6,7 +6,8 @@ import { filterQuery, filterRange, filterTitle, isNarrowed, moved, newFilter, ti
 import { hexOf, type Expense, type Lists, type Query } from '../core/model.ts'
 import { money } from '../core/money.ts'
 import type { Row } from '../core/table.ts'
-import { askDelete, change, clears, edit, filter, originOf, show, store, who as shownPerson } from '../ui/app.ts'
+import { useBack } from '../ui/back.ts'
+import { across, askDelete, change, clears, edit, filter, originOf, show, store, who as shownPerson } from '../ui/app.ts'
 import { DayRibbon } from '../charts/charts.tsx'
 import { DateDropdown, Dropdown, menu, PersonPicker, pillStyle, PillWords } from '../ui/dropdown.tsx'
 import { useHold } from '../ui/motion.ts'
@@ -35,6 +36,7 @@ export function History() {
     last.current = { who, clear: clears.value }
   }, [who, clears.value])
 
+  useBack('search', searchOpen ? () => { setSearch(false); set({ text: '', wholeNote: undefined }) } : undefined)
   const category = f.categoryID && store.name('categories', f.categoryID), payment = f.payment && store.name('payments', f.payment)
   // The chosen category and way to pay. While searching their buttons are not in sight, so the words say it: "Food, December".
   const picked = [category, payment].filter(Boolean).join(', '), place = [picked, f.when === 'all' ? '' : filterTitle(f)].filter(Boolean).join(', ')
@@ -48,7 +50,7 @@ export function History() {
         <div class="col">
           <div class="row" style={{ gap: 4 }}><StepButton onClick={back && (() => set({ from: back.from }))} /><div class="grow" style={{ display: 'flex', justifyContent: 'center' }}><Period f={f} title={title} /></div><StepButton later onClick={on && (() => set({ from: on.from }))} /></div>
           {/* Double tap the total to see everything again. */}
-          <button type="button" class="center" data-land onClick={twice}><Amount paise={total} size={46} max={350} roll /></button>
+          <button type="button" class="center" data-land onClick={twice}><Amount paise={total} size={46} max={across(350)} roll /></button>
         </div>
         {f.when === 'custom' && <div class="row" style={{ gap: 8 }}><DateDropdown date={f.from} person={who} onPick={from => set({ from })} style={{ flex: '1 1 0' }} /><span class="small m">to</span><DateDropdown date={f.to} person={who} onPick={to => set({ to })} style={{ flex: '1 1 0' }} /></div>}
         <Ribbon f={f} query={all} />

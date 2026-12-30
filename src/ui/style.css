@@ -49,6 +49,10 @@ svg { display: block; flex: none; }
 #app { overflow-wrap: break-word; position: fixed; inset: 0; overflow: hidden; isolation: isolate; background: var(--background); }
 .desk #app { inset: auto; left: 50%; top: 50%; width: 393px; height: 852px; margin: -426px 0 0 -196.5px; border-radius: 52px; --top: 59px; --bottom: 34px; box-shadow: 0 0 0 10px #000, 0 0 0 11px #333, 0 30px 80px rgb(0 0 0 / .5); }
 .desk.short #app { zoom: var(--zoom); }
+/* A tablet or a phone that folds open */
+.broad #app { left: 50%; right: auto; width: 480px; margin-left: -240px; }
+/* The letters of an Android have this weight. For one in between, some phones would take their heaviest. */
+.android { --bold: 500; }
 .desk body { background: light-dark(#dcdce0, #1a1a1c); }
 .desk #app::before { content: ''; position: absolute; z-index: 90; top: 11px; left: 50%; width: 125px; height: 37px; margin-left: -62.5px; border-radius: 19px; background: #000; pointer-events: none; }
 .desk #app::after { content: ''; position: absolute; z-index: 90; bottom: 8px; left: 50%; width: 139px; height: 5px; margin-left: -69.5px; border-radius: 3px; background: var(--ink); pointer-events: none; }
@@ -63,7 +67,7 @@ svg { display: block; flex: none; }
 /* Text */
 .display { font-size: 30px; letter-spacing: -.3px; } .title { font-size: 22px; letter-spacing: -.1px; } .heading { font-size: 17px; }
 .body { font-size: 15px; letter-spacing: -.1px; } .small { font-size: 13.5px; letter-spacing: -.04px; } .caption { font-size: 11.5px; letter-spacing: -.05px; }
-.b { font-weight: 510; } .m { color: var(--muted); } .soft { color: color-mix(in srgb, var(--ink) var(--soft, 70%), transparent); } .s75 { --soft: 75%; } .s80 { --soft: 80%; } .red { color: var(--over); }
+.b { font-weight: var(--bold, 510); } .m { color: var(--muted); } .soft { color: color-mix(in srgb, var(--ink) var(--soft, 70%), transparent); } .s75 { --soft: 75%; } .s80 { --soft: 80%; } .red { color: var(--over); }
 .one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .center { text-align: center; } .num { font-variant-numeric: tabular-nums; }
 
@@ -219,11 +223,12 @@ svg { display: block; flex: none; }
 .sheet .blur.top.on { bottom: -14px; background: linear-gradient(light-dark(rgb(229 230 231 / .985), rgb(43 43 46 / .985)) 82%, transparent); }
 .sheet .blur.bottom { background: linear-gradient(to top, light-dark(#e9eaee, #2d2d31) 50%, transparent); }
 
-/* The months above the keypad: as tall as on the iPhone 15 Pro, less on a lower screen. */
-.limit-bars { height: clamp(0px, 34px - (852px - 100dvh), 34px); }
-.desk .limit-bars { height: 34px; }
+/* The months above the keypad: as tall as on the iPhone 15 Pro, less on a lower screen. --room is how much lower it is (phone.ts). */
+.limit-bars { height: clamp(12px, 62px + var(--room, 0px), 34px); }
 /* On a small phone the keypad needs the room. */
-@media (max-height: 760px) { .past { display: none !important; } .desk .past { display: block !important; } }
+.low .past { display: none; }
+/* When even that is not enough, all of it scrolls. */
+.pad { overflow: hidden auto; scrollbar-width: none; } .pad::-webkit-scrollbar { display: none; } .pad > * { flex-shrink: 0; }
 
 /* The review of a month: a pop-up with one moving picture on each page. Everything in it waits for --at, and stands still while held. */
 .review-shade { background: light-dark(rgb(0 0 0 / .34), rgb(0 0 0 / .62)); }
@@ -242,6 +247,8 @@ svg { display: block; flex: none; }
 @container (max-height: 262px) { .review .stage > * { zoom: .82; } }
 @container (max-height: 212px) { .review .stage > * { zoom: .64; } }
 @container (max-height: 176px) { .review .stage > * { zoom: .52; } }
+@container (max-height: 122px) { .review .stage > * { zoom: .34; } }
+@container (max-height: 60px) { .review .stage > * { display: none; } }
 .review .track { flex: 1; height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--ink) 18%, transparent); }
 .review .track > i { display: block; height: 100%; border-radius: 2px; background: var(--ink); transform: translateX(-101%); }
 .review .track > .run { animation: track linear both; }

@@ -2,7 +2,7 @@ import {
   addDays, addMonths, dayOf, dayRange, daysBetween, daysInMonth, inRange, monthRange, monthsBetween, startOfDay, weekdayOf, weekRange, yearRange, type Range,
 } from './dates.ts'
 import { floorRupee } from './money.ts'
-import { budgetRange, inForce, nextChange } from './plan.ts'
+import { blockAt, budgetRange, counting, inForce, nextChange, startIn } from './plan.ts'
 import type { Budget, Category, CategoryTotal, Choice, Expense, Query } from './model.ts'
 import type { Store } from './store.ts'
 
@@ -68,8 +68,8 @@ export const togetherID = 'together'
     it has one. Else someone's spending would count without their limit, and it would look like too much. */
 function together(store: Store, categoryID: string | undefined, now: number): Budget | undefined {
   const category = store.category(categoryID), people = store.active('people').filter(p => !category || store.belongs(category, p.id)), all = budgetsFor(store, undefined, now).filter(b => b.period === 1 && b.categoryID === categoryID)
-  const own = people.map(p => all.find(b => b.person === p.id)?.paise ?? 0)
-  return store.active('people').length > 1 && own.length && own.every(paise => paise > 0) ? { id: togetherID, period: 1, paise: own.reduce((a, b) => a + b, 0), ...(categoryID ? { categoryID } : {}) } : undefined
+  const found = people.map(p => all.find(b => b.person === p.id)), own = found.map(b => b?.paise ?? 0), day = found[0]?.day
+  return store.active('people').length > 1 && own.length && own.every(paise => paise > 0) ? { id: togetherID, period: 1, ...(day && found.every(b => b?.day === day) ? { day } : {}), paise: own.reduce((a, b) => a + b, 0), ...(categoryID ? { categoryID } : {}) } : undefined
 }
 
 /** Whether a month was written down from (almost) its first day. */
@@ -107,8 +107,9 @@ export function budgetIdeas(store: Store, person?: string, count = 3, now = Date
 
 /** What was spent in each of the last months on what a budget covers, oldest first, ending with this month. */
 export function pastMonths(store: Store, b: Budget, count = 6, now = Date.now()) {
-  const current = monthRange(now).from, ranges = Array.from({ length: count }, (_, i) => monthRange(addMonths(current, i - count + 1)))
-  const sums = store.ask(`past ${count} ${current}` + JSON.stringify(of(b)), () => store.table.sums(of(b), ranges))
+  const month = b.day ? blockAt(b, now) : 0, current = b.day ? startIn(b, month) : monthRange(now).from
+  const ranges = Array.from({ length: count }, (_, i) => b.day ? { from: startIn(b, month + i - count + 1), to: startIn(b, month + i - count + 2) } : monthRange(addMonths(current, i - count + 1)))
+  const sums = store.ask(`past ${count} ${current} ${b.day ?? 1}` + JSON.stringify(of(b)), () => store.table.sums(of(b), ranges))
   return ranges.map((r, i) => ({ start: r.from, paise: sums[i]! }))
 }
 
@@ -150,7 +151,7 @@ export function warning(store: Store, b: Budget, percent: number, now = Date.now
   return { kind: spent > b.paise ? Kind.over : Kind.near, ...about(b), paise: Math.abs(b.paise - spent), percent: Math.trunc(spent * 100 / Math.max(b.paise, 1)), usual: 0 }
 }
 /** The budgets that count at a moment, with the amount they have then. All people together sees every budget; they are never added up. */
-export const budgetsFor = (store: Store, person?: string, now = Date.now()) => { void store.revision.value; return store.data.budgets.flatMap(b => (!person || b.person === person) && inForce(b, now) || []) }
+export const budgetsFor = (store: Store, person?: string, now = Date.now()) => { void store.revision.value; return counting(store.data.budgets.flatMap(b => (!person || b.person === person) && inForce(b, now) || []), now) }
 
 /** The budgets for all people that are over or nearly used up, for someone who looks only at their own. Worst first. */
 export function sharedWarnings(store: Store, person: string | undefined, percent: number, now = Date.now()): Warning[] {

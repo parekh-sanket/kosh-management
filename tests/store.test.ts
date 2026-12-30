@@ -149,6 +149,17 @@ test('years of expenses: adding stays quick, and all counts agree with a slow re
 })
 const Disk = (store: Store) => { store['disk'] = { ...store['disk'], save: async () => {}, log() {} } as never; return () => store.save(spend(store, 40)) }
 
+test('the daily copy is only written again when something changed, or on another day', async () => {
+  const { store, disk } = await open(); let n = 0; const write = disk.backUp.bind(disk); disk.backUp = async day => { n++; if (n === 4) throw new Error('full'); await write(day) }
+  await store.backUp(); await store.backUp(); assert.equal(n, 1)
+  store.save(spend(store, 40)); await store.backUp(); await store.backUp(); assert.equal(n, 2)
+  store.saveBudget({ id: newID(), paise: 500_00, period: 1 }); await store.backUp(); assert.equal(n, 3)
+  // One that failed is tried again.
+  store.delete(store.table.all[0]!); await store.backUp(); await store.backUp(); await store.backUp(); assert.equal(n, 5)
+  const now = Date.now; try { Date.now = () => now() + 86_400_000; await store.backUp(); assert.equal(n, 6) } finally { Date.now = now }
+  await store.restore({ lists: store.data, times: store.times, deletions: [], rows: [] }); await store.backUp(); assert.equal(n, 7)
+})
+
 test('removing the old activity log keeps the last 7 days, and every expense', async () => {
   const { store, disk } = await open(), spent = store.spentOn({}), today = Date.now()
   const line = (days: number) => `${localDay(addDays(today, -days))} 10:00:00 add     ${days}`

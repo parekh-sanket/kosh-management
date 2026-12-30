@@ -10,10 +10,11 @@ const headers = Object.fromEntries(readFileSync('public/_headers', 'utf8').split
 const offline = (): Plugin => ({
   name: 'offline', apply: 'build', enforce: 'post',
   generateBundle(_, bundle) {
+    // The opening pictures of other iPhones are not in it: an iPhone fetches its own when the app is put on the Home Screen.
     const page = bundle['index.html'] as { source: string }, look = /\s*<link rel="stylesheet"[^>]*>/.exec(page.source)![0]
     // After what is shown while it opens, or that would wait for the styles too.
     page.source = page.source.replace(look, '').replace('<div id="app"></div>', `<div id="app"></div>${look}`)
-    const files = ['./', ...Object.keys(bundle).filter(f => f !== 'index.html').map(f => './' + f), ...readdirSync('public').filter(f => !/^[._]/.test(f)).map(f => './' + f)]
+    const files = ['./', ...Object.keys(bundle).filter(f => f !== 'index.html').map(f => './' + f), ...readdirSync('public').filter(f => !/^([._]|opening-)/.test(f)).map(f => './' + f)]
     const mark = createHash('sha256'), code = readFileSync('src/ui/sw.js', 'utf8')
     mark.update(code)
     for (const [name, file] of Object.entries(bundle).sort(([a], [b]) => a < b ? -1 : 1)) mark.update(name).update('code' in file ? file.code : file.source)

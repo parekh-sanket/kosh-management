@@ -4,7 +4,7 @@ import { useSignal } from '@preact/signals'
 import { useRef, useState } from 'preact/hooks'
 import { brief, hexOf, listed, newIcon, newID, palette, suggestedIcons, type Category } from '../core/model.ts'
 import { iconGroups, search } from '../core/icons.ts'
-import { confirm, present, store } from '../ui/app.ts'
+import { confirm, present, store, wide } from '../ui/app.ts'
 import { BottomBar, Button, CategoryIcon, EditorPage, EmptyNote, Glow, IconGrid, InputField, MainButton, NameField, PeopleChips, RemoveButton, Scroll, SheetBar, Sign } from '../ui/parts.tsx'
 import { colour, see, surface } from '../ui/theme.ts'
 
@@ -12,17 +12,17 @@ export const newCategory = (people: string[]): Category => ({ id: newID(), name:
 /** Me and Home, or All. */
 export function ownerNames(c: Category) { const names = store.owners(c).map(p => p.name); return !c.people.length ? 'All' : names.length ? listed(names) : 'Nobody uses it' }
 
-/** Gives a person another category: one that other people already use, or a new one. */
-export function AddCategory({ person, close }: { person: string; close: () => void }) {
+/** Gives a person another category: one that other people already use, or a new one. `onAdd` gets it when this person has it now. */
+export function AddCategory({ person, onAdd, close }: { person: string; onAdd?: (id: string) => void; close: () => void }) {
   const name = brief(store.name('people', person)), others = store.active('categories').filter(c => !store.belongs(c, person))
   return <><Glow /><Scroll top={<SheetBar title={`Add for ${name}`} close={close} />} bottom={<BottomBar><MainButton title="New category" onClick={() => {
     let made = false
-    present(done => <CategoryEditor category={newCategory([person])} onSave={() => { made = true }} close={done} />, { closed: () => { if (made) close() } })
+    present(done => <CategoryEditor category={newCategory([person])} onSave={c => { made = true; if (store.belongs(c, person)) onAdd?.(c.id) }} close={done} />, { closed: () => { if (made) close() } })
   }} /></BottomBar>}>
     <div class="col" style={{ gap: 5, padding: '0 16px 8px' }}>
       {!others.length ? <div style={{ padding: '60px 0' }}><EmptyNote title="Nothing to share" text={`${name} already has every category. You can make a new one below.`} /></div>
         : <><span class="small m" style={{ padding: '0 6px 8px' }}>Used by others. Tap one to use it for {name} too. Expenses are not copied.</span>
-          {others.map(c => <Button key={c.id} class="inner tile row" style={{ gap: 12, minHeight: 62, padding: '0 16px 0 10px', flex: 'none' }} onClick={() => { if (store.share(c, person)) close() }}>
+          {others.map(c => <Button key={c.id} class="inner tile row" style={{ gap: 12, minHeight: 62, padding: '0 16px 0 10px', flex: 'none' }} onClick={() => { if (store.share(c, person)) { onAdd?.(c.id); close() } }}>
             <CategoryIcon category={c} /><span class="col grow" style={{ gap: 1 }}><span class="b one">{c.name}</span><span class="small m one">{ownerNames(c)}</span></span><span class="circle on" style={{ width: 24, height: 24 }}><Sign name="plus" size={12} weight={2} /></span></Button>)}</>}
     </div>
   </Scroll></>
@@ -40,7 +40,7 @@ export function CategoryEditor({ category: first, onSave, close }: { category: C
     {/* Steps aside while you search, so the icons stay above the keyboard. */}
     {!searching.value && <div class="row" style={{ gap: 14, alignItems: 'flex-start' }}>
       {/* Exactly how the card will look on Home. */}
-      <div class="glass card col" style={{ width: 116, height: 124, padding: 12, justifyContent: 'space-between', alignItems: 'flex-start', flex: 'none', background: `linear-gradient(${see(surface(hex), .72)}, ${surface(hex)}), var(--glass)` }} aria-hidden="true"><CategoryIcon category={c} size={38} /><span class="b one" style={{ maxWidth: '100%' }}>{name || 'Name'}</span></div>
+      <div class="glass card col" style={{ width: wide.value < 340 ? 98 : 116, height: 124, padding: 12, justifyContent: 'space-between', alignItems: 'flex-start', flex: 'none', background: `linear-gradient(${see(surface(hex), .72)}, ${surface(hex)}), var(--glass)` }} aria-hidden="true"><CategoryIcon category={c} size={38} /><span class="b one" style={{ maxWidth: '100%' }}>{name || 'Name'}</span></div>
       <div class="col grow" style={{ gap: 10 }}>
         <NameField value={c.name} onType={v => change({ name: v })} />
         <div class="glass card" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)' }}>{palette.map(p => <Button key={p} label="Colour" aria-pressed={p === hex} class="circle" style={{ height: 36 }} onClick={() => change({ color: p })}>

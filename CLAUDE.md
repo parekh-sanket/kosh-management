@@ -1,6 +1,6 @@
 # Kosh Management
 
-A free expense manager for the iPhone that works without internet. Preact, TypeScript and Vite, with almost no packages.
+A free expense manager for iPhone and Android that works without internet. Preact, TypeScript and Vite, with almost no packages.
 
 Use these skills, in `.claude/skills`:
 

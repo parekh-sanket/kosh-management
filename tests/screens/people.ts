@@ -26,8 +26,8 @@ await Promise.all([(async () => {
   await step(q, 'add', async () => {
     for (let i = 0; i < 9 && await name(q) !== 'Me'; i++) await swipe(q, -50, { last: 250 })
     await q.tap('Food', 800); await q.tap('7', 60); await swipe(q, 60, { last: 700 })
-    ok('swiping down on the add page does not close it', await q.run("!!document.querySelector('[role=dialog]')")); if (await q.run("!!document.querySelector('.ask')")) { ok('it asks when the category is not theirs', true); await q.tap('Cancel', 500) }
-    for (let i = 0; i < 9 && await name(q) === 'Me'; i++) { await swipe(q, -50, { last: 600 }); if (await q.run("!!document.querySelector('.ask')")) await q.tap('Cancel', 500) }
+    ok('swiping down on the add page does not close it', await q.run("!!document.querySelector('[role=dialog]')")); ok('and never asks', !await q.run("!!document.querySelector('.ask')"))
+    for (let i = 0; i < 9 && await name(q) === 'Me'; i++) await swipe(q, -50, { last: 600 })
     const chosen = await name(q); ok('the amount stays', await q.run("/7/.test(document.querySelector('[role=dialog]').innerText)")); await q.tap('Done', 1300)
     ok('saved for that person', await q.run<string>("(async()=>{const s=(await import('/src/ui/app.ts')).store;return s.name('people',s.undo.value.expense.person)})()") === chosen, chosen)
   })

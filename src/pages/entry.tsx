@@ -2,14 +2,15 @@ import { effect, useSignal } from '@preact/signals'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { brief, hexOf, newID, shortened, type Expense, type NoteHint } from '../core/model.ts'
 import { typedFrom, typedPaise, typedShown, typedSum } from '../core/money.ts'
-import { calm, askDelete, boxOf, covered, entry, panel, question, settings, store, person as chosen, type Entry } from '../ui/app.ts'
-import { DateDropdown, Dropdown, Options, PersonPicker } from '../ui/dropdown.tsx'
+import { across, calm, askDelete, boxOf, covered, entry, panel, present, question, room, settings, store, person as chosen, type Entry } from '../ui/app.ts'
+import { DateDropdown, Dropdown, Options, PanelTile, PersonPicker } from '../ui/dropdown.tsx'
 import { farewell, Keypad } from '../ui/keypad.tsx'
 import { moves, pause, place, still, swallowTap } from '../ui/motion.ts'
 import { fly, into, land, setOff } from '../ui/flow.ts'
 import { sweep } from '../ui/sweep.ts'
+import { AddCategory } from './category.tsx'
 import { surface } from '../ui/theme.ts'
-import { Amount, Button, categoryOptions, CategoryIcon, Chevron, Glow, IconButton, InputField, keepTyping, Segments } from '../ui/parts.tsx'
+import { Amount, Button, categoryOptions, CategoryIcon, Chevron, Glow, IconButton, IconTile, InputField, keepTyping, Segments } from '../ui/parts.tsx'
 
 
 /** Opens the amount page out of the card that was tapped, and closes it back into the same place. The whole page gets smaller and
@@ -64,7 +65,7 @@ function EntryPage({ entry: e }: { entry: Entry }) {
   const old = e.existing, [categoryID, setCategory] = useState(e.categoryID), [person, setOwner] = useState(e.person), [text, setText] = useState(old ? typedFrom(old.paise) : e.paise ? typedFrom(e.paise) : '')
   // Undefined until changed here: a new expense uses the first way to pay, and now.
   const [payment, setPayment] = useState(old?.payment), [date, setDate] = useState(old?.date), [note, setNote] = useState(old?.note ?? ''), [saved, setSaved] = useState(false), done = useRef(false)
-  const typing = useSignal(false), field = useRef<HTMLInputElement>(null), chooser = useRef<HTMLSpanElement>(null), amount = useRef<HTMLSpanElement>(null), low = useRef<HTMLDivElement>(null), all = useRef<HTMLDivElement>(null)
+  const typing = useSignal(false), field = useRef<HTMLInputElement>(null), amount = useRef<HTMLSpanElement>(null), wanted = useRef(e.categoryID), low = useRef<HTMLDivElement>(null), all = useRef<HTMLDivElement>(null)
   // The keyboard slides over the keypad. Only when it is higher than that, the note and the amount go up by what is missing.
   useLayoutEffect(() => effect(() => {
     const el = all.current!, keys = covered.value, was = parseFloat(el.style.getPropertyValue('--lift')) || 0, note = low.current!
@@ -72,6 +73,8 @@ function EntryPage({ entry: e }: { entry: Entry }) {
     const missing = keys ? Math.max(0, note.offsetTop + note.offsetHeight + was + 8 - el.offsetHeight + keys) : 0, lift = missing < was && keys && was - missing < 60 ? was : missing
     if (lift !== was) el.style.setProperty('--lift', `${lift}px`)
   }), [])
+  // Half of a screen shared with another app has no room for the suggestions.
+  const tiny = room.value < -230
   const category = store.category(categoryID), hex = hexOf(category), paise = typedPaise(text), sum = typedSum(text), paidBy = payment ?? store.usable('payments')
   // Only closes this screen, never one that was opened after it.
   const close = () => { if (entry.value?.id === e.id) { field.current?.blur(); calm(); entry.value = undefined } }
@@ -95,17 +98,15 @@ function EntryPage({ entry: e }: { entry: Entry }) {
   const own = store.categoriesFor(person), choices = categoryOptions(category && !own.some(c => c.id === category.id) ? [...own, category] : own)
   // A new expense for someone else: the app goes with you to that person, and stays there after Done.
   const setPerson = (id: string) => { setOwner(id); if (!old) chosen.value = id }
+  const choose = (id: string) => { wanted.current = id; setCategory(id) }
+  const addCategory = (who: string) => present(shut => <AddCategory person={who} onAdd={id => { if (who !== person) setPerson(who); choose(id) }} close={shut} />)
+  // Someone who does not have the category gets the first one of their own, without a question. The chosen one comes back with the next person who has it.
   const pick = (next = person) => {
-    if (!category || store.belongs(category, next) || next === old?.person && categoryID === old.categoryID) { setPerson(next); return }
-    const name = brief(store.name('people', next)), first = store.quickCategory(next)
-    question.value = {
-      title: `${name} does not have ${brief(category.name)}`, text: `This category is not set up for ${name}.`, buttons: [
-        { name: `Use it for ${shortened(name, 14)} too`, run: () => { if (store.share(category, next)) setPerson(next) } },
-        // Stays here, so the amount and the note are kept.
-        ...(first ? [{ name: `Choose from ${shortened(name, 14)}'s categories`, run: () => { setPerson(next); setCategory(first); setTimeout(() => { chooser.current?.querySelector('button')?.click() }, 30) } }] : []),
-        { name: 'Cancel' },
-      ],
-    }
+    const mine = store.category(wanted.current), first = store.categoriesFor(next)[0]
+    if (!mine || store.belongs(mine, next) || next === old?.person && mine.id === old.categoryID) { setPerson(next); setCategory(wanted.current); return }
+    if (first) { setPerson(next); setCategory(first.id); return }
+    // Nothing to choose from at all. Stays here, so the amount and the note are kept.
+    question.value = { title: `${brief(store.name('people', next))} has no categories yet`, buttons: [{ name: 'Add one', run: () => addCategory(next) }, { name: 'Cancel' }] }
   }
   useEffect(() => { if (panel.value) field.current?.blur() }, [panel.value])
   const names = (category?.name.length ?? 7) * 8.4 + Math.min(store.name('people', person).length * 8.4, 110), compact = names + (old ? 52 : 0) > 170
@@ -114,20 +115,20 @@ function EntryPage({ entry: e }: { entry: Entry }) {
       <div class="col grow" style={{ minHeight: 0, touchAction: 'none' }} {...usePullDown(close)}>
         <div class="row" style={{ gap: 8, flex: 'none' }}>
           <IconButton name="Close" sign="close" onClick={close} />
-          <span ref={chooser} class="row grow" style={{ minWidth: 0 }}><Dropdown options={choices} value={categoryID} onPick={setCategory} tiles class="glass pill" style={{ height: 44, gap: 8, padding: '0 14px 0 6px', maxWidth: '100%' }}
+          <span class="row grow" style={{ minWidth: 0 }}><Dropdown options={choices} value={categoryID} onPick={choose} tiles extra={<PanelTile name="Add category" icon={<IconTile name="new" hex={0xD8DAE0} size={42} />} onClick={() => addCategory(person)} />} class="glass pill" style={{ height: 44, gap: 8, padding: '0 14px 0 6px', maxWidth: '100%' }}
             label={(name, open) => <><span key={categoryID} class="bubble"><CategoryIcon category={category} size={34} /></span><span class={`b two ${old || name.length > 12 ? 'small' : ''}`} style={{ minWidth: 0 }}>{name}</span><Chevron open={open} /></>} /></span>
           {old && <IconButton name="Delete" sign="trash" red onClick={() => askDelete(old, () => sweep(old.id, () => { store.delete(old); close() }))} />}
           <PersonPicker value={person} onPick={pick} compact={compact} {...(old ? { keeping: old.person } : {})} />
         </div>
         {/* Tapping the amount goes back to it from the note. */}
         <button type="button" class="circle grow" style={{ width: '100%', minHeight: 0 }} onClick={() => field.current?.blur()}>
-          <span ref={amount} data-low data-amount style={{ position: 'relative', opacity: paise ? 1 : .35, transition: 'opacity calc(.15s * var(--pace))' }}><Amount text={typedShown(text)} size={66} max={340} typed />
+          <span ref={amount} data-low data-amount style={{ position: 'relative', top: tiny && sum ? -12 : undefined, opacity: paise ? 1 : .35, transition: 'opacity calc(.15s * var(--pace))' }}><Amount text={typedShown(text)} size={tiny ? sum ? 30 : 40 : 66} max={across(340)} typed />
             {/* Hangs below, so the amount stays where it is while you add up. */}
-            {sum && <span class="heading m" style={{ position: 'absolute', left: '50%', top: 'calc(100% + 4px)', width: 330, translate: '-50% 0', overflow: 'hidden', whiteSpace: 'nowrap', display: 'flex', justifyContent: sum.length > 34 ? 'flex-end' : 'center' }}><span style={{ flex: 'none' }}>{sum}</span></span>}
+            {sum && <span class="heading m" style={{ position: 'absolute', left: '50%', top: tiny ? '100%' : 'calc(100% + 4px)', width: across(330), translate: '-50% 0', overflow: 'hidden', whiteSpace: 'nowrap', display: 'flex', justifyContent: sum.length > 34 ? 'flex-end' : 'center' }}><span style={{ flex: 'none' }}>{sum}</span></span>}
           </span>
         </button>
       </div>
-      <div ref={low} data-low class="col" style={{ gap: 8, flex: 'none' }}><Notes category={categoryID} note={note} typing={typing.value} use={v => { setNote(v); field.current?.blur(); land(field.current?.parentElement) }} />
+      <div ref={low} data-low class="col" style={{ gap: 8, flex: 'none' }}>{!tiny && <Notes category={categoryID} note={note} typing={typing.value} use={v => { setNote(v); field.current?.blur(); land(field.current?.parentElement) }} />}
       <InputField sign="compose" prompt="Add a note" value={note} onType={setNote} height={48} done focused={typing} input={field} /></div>
       <div data-low class="col beneath" style={{ gap: 8, flex: 'none' }}>
         <div class="row" style={{ gap: 8 }}>

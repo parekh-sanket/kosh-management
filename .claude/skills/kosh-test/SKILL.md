@@ -96,7 +96,8 @@ Something small is a new `step` in the test that the page of its feature names. 
 - **Ask the store** from a test: `await p.run("import('/src/ui/app.ts').then(a => a.store.spentOn({}))")`.
 - **Another day:** set the clock before the page loads, as `day` in `tests/screens/review-days.ts`.
 - **No internet:** `p.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 })`.
-- **Another size:** `openPhone(url, { width: 375, height: 667 })`.
+- **Another phone:** `openPhone(url, { width: 360, height: 732, top: 0, bottom: 0 })`. It is an Android, unless you add `iPhone: true`. `node tests/screens/devices.ts S25` tries every page on the phones with that name in `tests/devices.ts`.
+- **Someone's first month:** no months before this one, as in `tests/screens/first.ts`. Do not only try with a lot of expenses.
 - **Nothing cut or on top of each other:** measure it, as `wrong` in `tests/screens/review-fit.ts`. Do not only look.
 - **The finished app**, with working offline and updates, is only there after `npm run build`. See `tests/screens/update.ts`.
 
@@ -114,4 +115,4 @@ Never make a test weaker so that it passes. First find out whether the app is wr
 
 ## What no test here can say
 
-Chrome is not Safari, and a computer is not a phone. How smooth it is, vibration, the real keyboard and the Home Screen can only be tried on an iPhone. Say so in your pull request when you did not.
+Chrome is not Safari, and a computer is not a phone. How smooth it is, vibration, the real keyboard and the Home Screen can only be tried on a real iPhone and a real Android. Say so in your pull request when you did not.

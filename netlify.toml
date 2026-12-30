@@ -5,7 +5,7 @@
 [build.environment]
   NODE_VERSION = "24"
 
-# Where Google comes back to after signing in on an iPhone. What it says is behind the #, which stays in the browser.
+# Where Google comes back to after signing in from the Home Screen of a phone. What it says is behind the #, which stays in the browser.
 [[redirects]]
   from = "/__/auth/handler"
   to = "/"

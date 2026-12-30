@@ -85,7 +85,7 @@ The system font (San Francisco on an iPhone). Small and light: the only bold is 
 
 - Corners: `.card` 26, `.tile` 20, `.pill` fully round, a pop-up 34 at the top. An icon tile rounds 0.32 of its size.
 - Pages keep 16 to the sides, a card has 18 inside. Between cards 10, in a row 6 to 14.
-- The size to design for is an iPhone 15 Pro, 393 by 852, with 59 for the clock (`--top`) and 34 for the home bar (`--bottom`). It must also fit 375 by 667.
+- The size to design for is an iPhone 15 Pro, 393 by 852, with 59 for the clock (`--top`) and 34 for the home bar (`--bottom`). It must also fit every phone in `tests/devices.ts`, from 320 wide, without changing anything there: `across(width)` for widths, `room` for heights, both in `src/ui/app.ts`.
 - Lay out with `.row`, `.col`, `.grow`, `.grid2` and `.grid3`.
 
 ## Glass and liquid

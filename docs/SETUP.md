@@ -89,7 +89,7 @@ Then push your changes to `main`. To try signing in on your computer, open <http
 
 ## 7. Check it
 
-1. Open your address in Safari on an iPhone and add it to the Home Screen.
+1. Open your address in Safari on an iPhone, or in Chrome on an Android, and add it to the Home Screen.
 2. Add an expense, turn on flight mode, close the app and open it again. It should still be there.
 3. Turn flight mode off and sign in under **Settings, Google account**.
 4. In Firestore, under **Data**, there should now be a collection called `users`.

@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { addDays, addMonths, dayMonth, dayOf, monthName, monthRange, monthYear, sameMonth, wideMonth } from '../core/dates.ts'
 import { newFilter, type Filter } from '../core/filter.ts'
 import { budgetsFor, comparison, figures, insights, Kind, overallBudget, paceOf, sharedWarnings, togetherID, unusedDays, warnings, type Figures, type Insights, type Pace, type Warning } from '../core/insights.ts'
-import { budgetRange, lengthName } from '../core/plan.ts'
+import { budgetRange, daysOf, lengthName } from '../core/plan.ts'
 import { hexOf, shortened, type Budget, type CategoryTotal, type Query } from '../core/model.ts'
 import { floorRupee, money, whole } from '../core/money.ts'
-import { boxOf, clears, present, settings, show, showExpenses, store, who as shownPerson } from '../ui/app.ts'
+import { across, boxOf, clears, present, settings, show, showExpenses, store, who as shownPerson } from '../ui/app.ts'
 import { CategoryGlasses, DayCalendar, Dial, MonthBars, SplitCard, TrendCard, type DialPart } from '../charts/charts.tsx'
 import { MonthDropdown, PersonPicker, useHoldForMonth, type MonthChoice } from '../ui/dropdown.tsx'
 import { hexOfBudget, Pour, budgetTitle, titleOf } from '../ui/liquid.tsx'
@@ -32,6 +32,8 @@ export const MonthSteps = ({ start, choice, onShow }: { start: number; choice: M
     <StepButton later onClick={sameMonth(start, Date.now()) ? undefined : () => onShow(addMonths(start, 1))} />
   </div>
 
+/** A month from another day than the 1st goes on in the next month: all of it counts, up to now. */
+const endOf = (b: Budget, moment: number, now: number) => b.day ? Math.min(budgetRange(b, moment).to - 1, now) : moment
 /** One month in charts: what is left, where it went, and how it compares. Someone's page is about their own budget. "All" uses the budget for all, or without one everyone's own added up. */
 export function Overview() {
   const who = shownPerson(), now = Date.now(), [month, setMonth] = useState<number>(), [picked, setPicked] = useState<string>(), [compared, setCompared] = useState<number>(), page = useRef<HTMLDivElement>(null)
@@ -42,7 +44,7 @@ export function Overview() {
     if (reset.current.clear !== clears.value) { setMonth(undefined); setPicked(undefined); setCompared(undefined) }
     reset.current = { who, clear: clears.value }
   }, [who, clears.value])
-  const main = overallBudget(store, who, moment), f = figures(store, who, now), pace = main && paceOf(store, main.paise, budgetRange(main, moment), asked(main.person), moment), data = insights(store, start, who, categoryID, now)
+  const main = overallBudget(store, who, moment), until = main ? endOf(main, moment, now) : moment, f = figures(store, who, now), pace = main && paceOf(store, main.paise, budgetRange(main, moment), asked(main.person), until), data = insights(store, start, who, categoryID, now)
   const spent = store.spentOn({ ...asked(who), range: monthRange(start) }), pour = `${who} ${month}`
   const go = (at: number) => { const next = at >= monthRange(now).from ? undefined : at; setMonth(next); if (compared === (next ?? monthRange(now).from)) setCompared(undefined) }
   const pick = (id: string) => setPicked(picked === id ? undefined : id), before = addMonths(start, -1), other = compared ?? before, compare = (at: number) => setCompared(at === before ? undefined : at)
@@ -84,14 +86,14 @@ export function Overview() {
 
 function Hero({ who, main, pace, spent, start, moment, picked, pick, pour }: { who: string | undefined; main: Budget | undefined; pace: Pace | undefined; spent: number; start: number; moment: number; picked: string | undefined; pick: (id: string) => void; pour: string }) {
   // A budget can be longer than a month, or have its own dates. Then the dial counts from its first day to the end of the month shown.
-  const month = monthRange(start), first = main ? budgetRange(main, moment).from : month.from, totals = store.totals({ ...asked(main?.person ?? who), range: { from: first, to: month.to } }), all = totals.reduce((s, t) => s + t.paise, 0), parts = partsOf(totals)
+  const month = monthRange(start), counted = main ? budgetRange(main, moment) : month, first = counted.from, last = main?.day ? counted.to : month.to, totals = store.totals({ ...asked(main?.person ?? who), range: { from: first, to: last } }), all = totals.reduce((s, t) => s + t.paise, 0), parts = partsOf(totals)
   // One that is not among the biggest is part of the rest on the dial.
   const chosen: DialPart | undefined = picked && picked !== 'rest' ? { id: picked, name: store.name('categories', picked), paise: totals.find(t => t.id === picked)?.paise ?? 0, color: colorOf(picked) } : parts.find(p => p.id === picked)
   const over = !!pace && pace.left < 0, level = chosen ? chosen.paise / Math.max(all, 1) : pace ? Math.max(pace.left, 0) / Math.max(pace.limit, 1) : 0, color = chosen?.color ?? (main ? colour(hexOfBudget(main)) : 'var(--ink)')
   const tap = () => {
-    if (!chosen) return editBudget(main && main.id !== togetherID ? main : { person: who }, start)
+    if (!chosen) return editBudget(main && main.id !== togetherID ? main : { person: who }, main?.day ? first : start)
     if (chosen.id === 'rest') return pick('rest')
-    open({ ...asked(who, chosen.id), ...(first !== month.from ? { when: 'custom' as const, from: first, to: moment } : { from: start }) })
+    open({ ...asked(who, chosen.id), ...(first !== month.from ? { when: 'custom' as const, from: first, to: Math.min(moment, last - 1) } : { from: start }) })
   }
   return <Dial parts={parts} limit={main?.paise} pour={pour} picked={picked && (parts.some(p => p.id === picked) ? picked : 'rest')} onPick={pick}>
     <Button class="glass circle" style={{ width: 192, height: 192, overflow: 'hidden' }} onClick={tap}>
@@ -100,7 +102,7 @@ function Hero({ who, main, pace, spent, start, moment, picked, pick, pour }: { w
         {chosen ? <><span class="small m one" style={{ maxWidth: 156 }}>{shortened(chosen.name, 18)}</span><Big text={money(chosen.paise)} /><span class="small m">{Math.round(chosen.paise / Math.max(all, 1) * 100)}% {first !== month.from ? `since ${dayMonth(first, true)}` : 'of spending'}</span>
           {chosen.id !== 'rest' && <span class="caption b row" style={{ gap: 4 }}>Open<Sign name="right" size={10} weight={1.7} /></span>}</>
           : <><span class="small m">{!pace ? 'Spent' : over ? 'Over budget' : 'Left'}</span><Big text={money(pace ? Math.abs(pace.left) : spent)} red={over} />
-            {main ? <><span class="small m">of {money(main.paise)}</span>{main.id === togetherID ? <span class="caption m">all budgets together</span> : main.period !== 1 && <span class="caption m">{lengthName(main)}</span>}</> : <span class="pill on small b" style={{ height: 32, padding: '0 14px', marginTop: 4 }}>Set a budget</span>}</>}
+            {main ? <><span class="small m">of {money(main.paise)}</span>{main.id === togetherID ? <span class="caption m">all budgets together</span> : (main.day || main.period !== 1) && <span class="caption m">{main.day ? daysOf(main, moment) : lengthName(main)}</span>}</> : <span class="pill on small b" style={{ height: 32, padding: '0 14px', marginTop: 4 }}>Set a budget</span>}</>}
       </span>
     </Button>
   </Dial>
@@ -119,7 +121,7 @@ function Summary({ pace, f, spent, month, who }: { pace: Pace | undefined; f: Fi
     first = `${money(spent)} spent`; second = `About ${whole(Math.trunc(spent / Math.max(used, 1)))} a day. The biggest day was ${money(Math.max(...each))}.`
   } else if (pace) { first = pace.aDay ? `${money(pace.aDay)} a day is safe` : 'Nothing left to spend'; second = `${money(pace.spent)} spent, ${pace.daysLeft} ${pace.daysLeft === 1 ? 'day' : 'days'} to go` }
   else { first = `${money(f.today)} today`; second = `${money(f.week)} this week, ${money(f.lastMonth)} last month` }
-  return <div class="col center" style={{ gap: 3, padding: '8px 0 14px', whiteSpace: 'nowrap' }}><span class="title b" style={{ fontSize: fit(first, 22, 350) }}>{first}</span><span class="m" style={{ fontSize: fit(second, 15, 372) }}>{second}</span></div>
+  return <div class="col center" style={{ gap: 3, padding: '8px 0 14px', whiteSpace: 'nowrap' }}><span class="title b" style={{ fontSize: fit(first, 22, across(350)) }}>{first}</span><span class="m" style={{ fontSize: fit(second, 15, across(372)) }}>{second}</span></div>
 }
 
 // MARK: The month
@@ -127,7 +129,7 @@ function Summary({ pace, f, spent, month, who }: { pace: Pace | undefined; f: Fi
 function Trend({ who, main, categoryID, start, moment, month, other, compared, compare, pour }: { who: string | undefined; main: Budget | undefined; categoryID: string | undefined; start: number; moment: number; month: number | undefined; other: number; compared: number | undefined; compare: (month: number) => void; pour: string }) {
   const q = asked(who, categoryID), period = monthRange(start), days = store.bars(q, period, 'day')
   // A category is held against its own budget, with the amount of that month.
-  const budget = categoryID ? budgetsFor(store, undefined, moment).find(b => b.categoryID === categoryID && b.person === who && b.period === 1) : main, limit = budget?.period === 1 ? budget.paise : undefined
+  const budget = categoryID ? budgetsFor(store, undefined, moment).find(b => b.categoryID === categoryID && b.person === who && b.period === 1) : main, limit = budget?.period === 1 && !budget.day ? budget.paise : undefined
   return <TrendCard days={days.slice(0, dayOf(moment))} before={store.bars(q, monthRange(other), 'day')} count={days.length} limit={limit} projected={paceOf(store, limit ?? 0, period, q, moment).projected} past={month}
     other={compared === undefined && !month ? undefined : monthName(other)} choice={{ person: who, categoryID, off: start, selected: other, pick: compare }} pour={pour} open={day => open({ when: 'day', from: addDays(start, day - 1), ...q })} />
 }

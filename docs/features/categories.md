@@ -7,6 +7,7 @@ Ten categories are there from the start. Add your own with a name, one of 10 col
 ## The rules
 
 - A category is for one person, for some, or for all. Used by more people, it is one category, and each person's expenses stay their own.
+- It can be added on Home, in Settings, and while adding an expense or checking a price.
 - The icon is suggested from the name. Searching also knows other words, such as petrol for fuel.
 - Removing a category hides it. Old expenses keep its name, its icon and their place in every total.
 - Adding a category with the name of a removed one brings the old one back.
@@ -26,6 +27,7 @@ Ten categories are there from the start. Add your own with a name, one of 10 col
 
 - `npm test`: adding, removing and bringing back
 - `node tests/screens/lists.ts`: the same with real touches
+- `node tests/screens/choose.ts`: adding one while adding an expense
 - `node tests/screens/choices.ts`: one that is deleted while it is chosen
 
 ## If you change it

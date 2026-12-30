@@ -6,8 +6,9 @@ import { join } from 'node:path'
 const browser = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find(p => p && existsSync(p))
 const wait = (ms: number) => new Promise(ok => setTimeout(ok, ms))
 
-/** Chrome without a window, pretending to be an iPhone 15 Pro with real touches. It never shows up on the screen. */
-export async function openPhone(url: string, { width = 393, height = 852, touch = true } = {}) {
+/** Chrome without a window, pretending to be a phone the size of an iPhone 15 Pro, with real touches. It never shows up on the screen.
+    Otherwise it is an Android. `iPhone` also makes the app take it for an iPhone. */
+export async function openPhone(url: string, { width = 393, height = 852, touch = true, top = 59, bottom = 34, scale = 2, iPhone = false } = {}) {
   if (!browser) throw new Error('Chrome was not found. Set CHROME to where it is.')
   const home = mkdtempSync(join(tmpdir(), 'phone-'))
   const chrome = spawn(browser, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--no-first-run', '--hide-scrollbars', '--mute-audio', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
@@ -25,15 +26,18 @@ export async function openPhone(url: string, { width = 393, height = 852, touch 
   }
   const send = (method: string, params = {}) => new Promise<any>((ok, no) => { asked.set(++id, m => m.error ? no(new Error(`${method}: ${m.error.message}`)) : ok(m.result)); socket.send(JSON.stringify({ id, method, params })) })
   for (const part of ['Page', 'Runtime', 'Log', 'Network']) await send(`${part}.enable`)
-  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: touch })
-  if (touch) { await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34, left: 0, right: 0 } }) }
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: touch })
+  if (touch) { await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom, left: 0, right: 0 } }) }
+  // Chrome's own window for installing would stop the page for good.
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: "addEventListener('beforeinstallprompt',e=>{if(e.isTrusted){e.stopImmediatePropagation();e.preventDefault()}},true)" })
+  if (iPhone) await send('Page.addScriptToEvaluateOnNewDocument', { source: "Object.defineProperty(Navigator.prototype,'standalone',{get:()=>true})" })
   const run = async <T = any>(code: string): Promise<T> => { const r = await send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true, userGesture: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value }
   const ready = async () => { for (let i = 0; i < 100; i++) { if (await run('!!document.querySelector("#app button")')) return; await wait(50) } throw new Error('The app did not open: ' + problems.join('\n')) }
   /** The middle of what has this name: exactly, else as part. The top-most, visible one. */
   const find = async (name: string) => {
     for (let i = 0; i < 20; i++) {
       const at = await run<{ x: number; y: number } | undefined>(`(() => { const want = ${JSON.stringify(name)}, app = document.getElementById('app'), all = want.startsWith('css:') ? [...app.querySelectorAll(want.slice(4))] : [...app.querySelectorAll('button, input, [role=button]')]
-        const named = e => (e.getAttribute('aria-label') || e.placeholder || e.innerText || '').replace(/\\s+/g, ' ').trim(), seen = e => { const b = e.getBoundingClientRect(), x = Math.min(Math.max(b.x + b.width / 2, 2), innerWidth - 2), y = b.y + b.height / 2, hit = document.elementFromPoint(x, y); return b.width && hit && (e.contains(hit) || hit.contains(e)) ? { x, y } : undefined }
+        const named = e => (e.getAttribute('aria-label') || e.placeholder || e.innerText || '').replace(/\\s+/g, ' ').trim(), seen = e => { const b = e.getBoundingClientRect(), x = Math.min(Math.max(b.x + b.width / 2, 2), innerWidth - 2), y = b.y + b.height / 2, hit = document.elementFromPoint(x, y); return b.width && hit && (e.contains(hit) || hit.contains(e) || e.parentElement.contains(hit) && hit.closest('.tap')) ? { x, y } : undefined }
         for (const test of want.startsWith('css:') ? [() => true] : [e => named(e) === want, e => named(e).includes(want)]) for (const e of all.reverse()) if (test(e)) { const at = seen(e); if (at) return at } })()`)
       if (at) return at
       await wait(50)

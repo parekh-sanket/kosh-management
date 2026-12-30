@@ -6,7 +6,7 @@ import type { ButtonHTMLAttributes, ComponentChildren, CSSProperties, HTMLAttrib
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { choiceIcon, grey, hexOf, nameLimit, noteLimit, shortened, type Category, type Choice } from '../core/model.ts'
 import { money } from '../core/money.ts'
-import { iPhone, store, twice } from './app.ts'
+import { across, iPhone, store, twice, wide } from './app.ts'
 import { art, path, signs } from './art.ts'
 import { colour, ink, see, useGlow } from './theme.ts'
 
@@ -170,8 +170,8 @@ export function Segments<T extends string | number>({ options, title = String, v
   return <div class="glass grow" style={{ borderRadius: 99, padding: 4 }}>
     <div ref={row} class="row side" style={{ borderRadius: 99, position: 'relative' }}>
       <span class="slider" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 99, background: 'var(--ink)' }} />
-      {options.map(o => <button key={o} type="button" aria-pressed={o === value} onClick={() => onPick(o)} class="b pill" style={{ position: 'relative', flex: '1 0 0', minWidth: 'max-content', padding: '0 12px', height: 44, color: o === value ? 'var(--background)' : 'var(--ink)', transition: 'color calc(.15s * var(--pace))' }}>
-        <span class="one" style={{ minWidth: 0, maxWidth: 176 }}>{title(o)}</span>
+      {options.map(o => <button key={o} type="button" aria-pressed={o === value} onClick={() => onPick(o)} class="b pill" style={{ position: 'relative', flex: '1 0 0', minWidth: 'max-content', padding: wide.value < 393 ? '0 8px' : '0 12px', height: 44, color: o === value ? 'var(--background)' : 'var(--ink)', transition: 'color calc(.15s * var(--pace))' }}>
+        <span class="one" style={{ minWidth: 0, maxWidth: across(176) }}>{title(o)}</span>
       </button>)}
     </div>
   </div>
@@ -268,7 +268,9 @@ export function Scroll({ top, bottom, children, style, onStep, scroller, blur = 
 }) {
   const [under, setUnder] = useState(false), step = useRef(0), own = useRef<HTMLDivElement>(null), at = scroller ?? own, head = useRef<HTMLDivElement>(null), foot = useRef<HTMLDivElement>(null)
   const moved = () => {
-    const y = at.current!.scrollTop, next = y > 84 ? 2 : y > 4 ? 1 : 0
+    // The page can be gone before its last movement is told.
+    if (!at.current) return
+    const y = at.current.scrollTop, next = y > 84 ? 2 : y > 4 ? 1 : 0
     if (next === step.current) return
     step.current = next; setUnder(next > 0); onStep?.(next)
   }
@@ -290,7 +292,7 @@ export function Scroll({ top, bottom, children, style, onStep, scroller, blur = 
 export const SheetBar = ({ title, back, close }: { title: string; back?: (() => void) | undefined; close: () => void }) =>
   <div class="row" style={{ gap: 12, padding: '20px 16px 6px' }}>
     {back && <IconButton name="Back" sign="left" onClick={back} />}
-    <span class="title b one grow">{title}</span>
+    <span class="title b one grow" style={wide.value < 393 ? { fontSize: fit(title, 22, wide.value - (back ? 144 : 88), .75) } : undefined}>{title}</span>
     <IconButton name="Close" sign="close" onClick={close} />
   </div>
 export const BottomBar = ({ children }: { children: ComponentChildren }) => <div data-low style={{ padding: `6px 16px calc(max(var(--bottom), 14px) + 6px)` }}>{children}</div>

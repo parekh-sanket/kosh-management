@@ -5,7 +5,7 @@ import { newState, sync, waiting, type Cloud, type SyncState } from '../core/syn
 import { demo, filter, firstPerson, prefs, space, store, tell, question } from '../ui/app.ts'
 import { newFilter } from '../core/filter.ts'
 import { FirestoreCloud } from './cloud.ts'
-import { firebase } from './config.ts'
+import { firebase, leftAt } from './config.ts'
 import type { Person } from './google.ts'
 
 // The account and when the copy online is made. Nothing in the app ever waits for this.
@@ -53,6 +53,7 @@ export const getReady = () => { void prepare().then(g => { ready = g; ready$.val
 const count = (n: number) => n === 1 ? '1 change' : `${n} changes`
 export async function signIn() {
   if (!ready) { getReady(); tell('No internet', 'You need internet to sign in the first time.'); return }
+  if (!navigator.onLine) { tell('Could not sign in', 'Check your internet and try again.'); return }
   try {
     if (ready.inside) waitFor(ready.goToGoogle!()); else await arrive(await ready.enter())
   } catch (e) { refused(e) }
@@ -69,17 +70,28 @@ async function comeBack(found: URLSearchParams) {
     const google = ready = await prepare()
     back = true
     if (!await arrive(await google.arrived!(found))) void syncNow()
-  } catch (e) { refused(e); void syncNow() }
+  } catch (e) {
+    refused(e)
+    if (!backBefore()) void syncNow()
+  }
 }
-const signed = `${space}.signed`, lastSigned = () => { try { return Number(localStorage.getItem(signed) ?? 0) } catch { return 0 } }
+const why = `${space}.why`, signed = `${space}.signed`, lastSigned = () => { try { return Number(localStorage.getItem(signed) ?? 0) } catch { return 0 } }
 const welcome = () => tell('Signed in', store.table.size ? 'Your expenses are now copied online by themselves.' : 'Expenses you had online come back in a moment. New ones are copied by themselves.')
+/** From the page before Google's when that was in the same window, as on an Android. */
+function startAgain() {
+  let left = 0
+  try { left = Number(localStorage.getItem(leftAt)); localStorage.removeItem(leftAt) } catch { /* Starts again right here. */ }
+  if (left && history.length > left) history.go(left - history.length); else location.reload()
+}
+/** After no, or a problem: the same, so that the back button never shows Google's page again. False when that was in another window. */
+function backBefore() { try { if (!localStorage.getItem(leftAt)) return false } catch { return false } startAgain(); return true }
 /** In the page Google came back to. The app below takes over when there is one; otherwise this one starts fresh, with the right size. */
 let back = false
 async function handOver() {
   await store.settled()
-  try { localStorage.setItem(signed, String(Date.now())); sessionStorage.setItem(signed, '1') } catch { /* Only the message is missing then. */ }
+  try { localStorage.setItem(signed, String(Date.now())); if (localStorage.getItem(leftAt)) localStorage.setItem(why, ''); else sessionStorage.setItem(signed, '1') } catch { /* Only the message is missing then. */ }
   if (opener) close()
-  setTimeout(() => location.reload(), 700)
+  setTimeout(startAgain, 700)
 }
 /** Below Google's page. Looks whether someone signed in there. */
 let waiter: ReturnType<typeof setInterval> | undefined
@@ -108,7 +120,10 @@ function refused(e: unknown) {
   const code = (e as { code?: string }).code ?? ''
   if (/popup-closed|cancelled-popup|user-cancelled/.test(code)) return
   store.log('problem', `Sign in: ${code || e}`)
-  tell('Could not sign in', code.includes('network') ? 'Check your internet and try again.' : code.includes('unauthorized-domain') ? 'This web address is not allowed in Firebase yet.' : code.includes('blocked') ? 'The Google page was blocked. Allow pop-ups and try again.' : `Please try again. (${code || (e as Error).message})`)
+  const text = code.includes('network') ? 'Check your internet and try again.' : code.includes('unauthorized-domain') ? 'This web address is not allowed in Firebase yet.' : code.includes('blocked') ? 'The Google page was blocked. Allow pop-ups and try again.' : `Please try again. (${code || (e as Error).message})`
+  // The page starts again in a moment, and says it then.
+  try { if (localStorage.getItem(leftAt)) { localStorage.setItem(why, text); return } } catch { /* It says it here. */ }
+  tell('Could not sign in', text)
 }
 /** True when it goes on at once, without a question. */
 async function arrive(person: Person) {
@@ -119,7 +134,7 @@ async function arrive(person: Person) {
   question.value = {
     title: `Change to ${person.email}?`,
     text: `This phone shows the expenses of ${state.email}. ${items.length ? `${count(items.length)} not copied online yet will be lost. Save a backup first.` : 'They are safe online, and come back when you sign in with that account.'}`,
-    buttons: [{ name: 'Cancel', run: () => { void ready!.leave() } }, { name: 'Change', red: items.length > 0, run: () => { void change(person) } }],
+    buttons: [{ name: 'Cancel', run: () => { void ready!.leave().catch(() => {}).then(backBefore) } }, { name: 'Change', red: items.length > 0, run: () => { void change(person) } }],
   }
   return false
 }
@@ -205,6 +220,11 @@ export function startAccount() {
   document.addEventListener('visibilitychange', () => { follow(); if (document.hidden || skipped || Date.now() - lastDone.value > 30_000) { skipped = false; void syncNow() } })
   try { if (sessionStorage.getItem(signed)) { sessionStorage.removeItem(signed); welcome() } } catch { /* Only the message is missing then. */ }
   const found = answer()
+  // After Google's page in the same window. An Android can bring this page back with its old session, so it is kept apart from that.
+  try {
+    const text = localStorage.getItem(why)
+    if (!found) { localStorage.removeItem(why); localStorage.removeItem(leftAt); if (text === '') welcome(); else if (text) tell('Could not sign in', text) }
+  } catch { /* Only the message is missing then. */ }
   if (found) { void comeBack(found); return }
   // The app opens first, then looks for changes.
   if (email !== null) setTimeout(() => { void syncNow() }, 1_200)

@@ -1,11 +1,11 @@
 import type { ComponentChildren } from 'preact'
 import { memo } from 'preact/compat'
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { addDays, addMonths, dayMonth, dayTitle, monthName, monthRange, monthYear, shortMonthName, wideMonth } from '../core/dates.ts'
+import { addDays, addMonths, dayMonth, dayOf, dayTitle, monthName, monthRange, monthYear, shortMonthName, wideMonth } from '../core/dates.ts'
 import type { MonthSum } from '../core/insights.ts'
 import { hexOf, type CategoryTotal } from '../core/model.ts'
 import { forecast, money, shortMoney } from '../core/money.ts'
-import { boxOf, panel, store } from '../ui/app.ts'
+import { across as onPhone, boxOf, panel, store } from '../ui/app.ts'
 import { MonthDropdown, MonthGrid, useHoldForMonth, type MonthChoice } from '../ui/dropdown.tsx'
 import { Pour } from '../ui/liquid.tsx'
 import { Button, Card, CategoryIcon, Chevron, cx, fit, Segments, ShowAll, Sign } from '../ui/parts.tsx'
@@ -64,7 +64,7 @@ export function TrendCard({ days, before, count, limit, projected, past, other, 
   const key = (name: string, color: string) => <span class="row" style={{ gap: 6 }}><span style={{ width: 14, height: 3, borderRadius: 2, background: color }} />{name}</span>
   return <Card {...hold}>
     <button type="button" class="row" style={{ minHeight: 42, width: '100%', whiteSpace: 'nowrap' }} onClick={() => { if (day && day < now.length) open(day) }}>
-      <span class="col grow" style={{ gap: 2 }}><span class={cx('heading b one', !day && over && 'red')}>{title}</span><span class="small m" style={{ fontSize: fit(text, 13.5, day ? 235 : 320) }}>{text}</span></span>
+      <span class="col grow" style={{ gap: 2 }}><span class={cx('heading b one', !day && over && 'red')}>{title}</span><span class="small m" style={{ fontSize: fit(text, 13.5, onPhone(day ? 235 : 320)) }}>{text}</span></span>
       {day && day < now.length ? <span class="inner tile row small b" style={{ gap: 5, padding: '0 12px', height: 32 }}>Open<Sign name="right" size={11} weight={1.7} /></span> : null}
     </button>
     <div {...across} role="img" aria-label={`${title}. ${text}`}>
@@ -115,8 +115,8 @@ export function MonthBars({ months, selected, pour, onPick }: { months: MonthSum
   }, [selected, months.length])
   return <div ref={row} class="row side" style={{ position: 'relative' }}>{months.map(m => {
     const on = m.start === selected
-    return <Button key={m.start} label={`${monthYear(m.start)}, ${money(m.paise)}`} aria-pressed={on} class="col" style={{ flex: '0 0 16.6667%', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }} onClick={() => onPick(m.start)}>
-      <span class="small b" style={{ opacity: on ? 1 : 0, height: 16 }}>{shortMoney(m.paise)}</span><Tube level={m.paise / most} on={on} pour={pour} /><span class={cx('caption', on ? 'b' : 'm')}>{shortMonthName(m.start)}</span></Button>
+    return <Button key={m.start} label={`${monthYear(m.start)}, ${money(m.paise)}`} aria-pressed={on} class="col" style={{ flex: '0 0 16.6667%', minWidth: 0, alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }} onClick={() => onPick(m.start)}>
+      <span class="small b" style={{ opacity: on ? 1 : 0, height: 16, fontSize: onPhone(200) < 140 ? 12 : undefined }}>{shortMoney(m.paise)}</span><Tube level={m.paise / most} on={on} pour={pour} /><span class={cx('caption', on ? 'b' : 'm')}>{shortMonthName(m.start)}</span></Button>
   })}</div>
 }
 
@@ -125,12 +125,12 @@ export function LimitChart({ months, limit, onPick }: { months: MonthSum[]; limi
   const most = Math.max(...months.map(m => m.paise), limit, 1) * 1.06, part = (p: number) => `${p / most * 100}%`
   return <div class="col" style={{ gap: 6 }}>
     <div class="row limit-bars" style={{ position: 'relative', gap: 8, alignItems: 'stretch' }}>
-      {months.map((m, i) => <Button key={m.start} label={`${wideMonth(m.start)}, ${money(m.paise)}`} style={{ flex: '1 1 0', position: 'relative' }} onClick={() => { if (m.paise) onPick(m.paise) }}>
+      {months.map((m, i) => <Button key={m.start} label={`${dayOf(m.start) > 1 ? `From ${dayMonth(m.start, true)}` : wideMonth(m.start)}, ${money(m.paise)}`} style={{ flex: '1 1 0', position: 'relative' }} onClick={() => { if (m.paise) onPick(m.paise) }}>
         <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: part(m.paise), minHeight: 4, borderRadius: 9, overflow: 'hidden', background: ink(i === months.length - 1 ? .16 : .4), transition: 'height calc(.28s * var(--span)) var(--snappy)' }}>
           {limit > 0 && m.paise > limit && <span style={{ position: 'absolute', top: 0, left: 0, right: 0, height: `${(m.paise - limit) / m.paise * 100}%`, background: 'var(--over)', transition: 'height calc(.28s * var(--span)) var(--snappy)' }} />}</span></Button>)}
       {limit > 0 && <span style={{ position: 'absolute', left: 0, right: 0, bottom: part(limit), height: 2, marginBottom: -1, borderRadius: 1, background: 'var(--ink)', boxShadow: '0 0 2px var(--background)', transition: 'bottom calc(.28s * var(--span)) var(--snappy)', pointerEvents: 'none' }} />}
     </div>
-    <div class="row caption center" style={{ gap: 8 }}>{months.map(m => <span key={m.start} class="col" style={{ flex: '1 1 0', minWidth: 0, whiteSpace: 'nowrap', lineHeight: 1.22 }}><span class={limit > 0 && m.paise > limit ? 'red' : ''}>{shortMoney(m.paise)}</span><span class="m">{wideMonth(m.start).slice(0, 3)}</span></span>)}</div>
+    <div class="row caption center" style={{ gap: 8 }}>{months.map(m => <span key={m.start} class="col" style={{ flex: '1 1 0', minWidth: 0, whiteSpace: 'nowrap', lineHeight: 1.22 }}><span class={limit > 0 && m.paise > limit ? 'red' : ''}>{shortMoney(m.paise)}</span><span class="m">{dayOf(m.start) > 1 ? dayMonth(m.start) : wideMonth(m.start).slice(0, 3)}</span></span>)}</div>
   </div>
 }
 

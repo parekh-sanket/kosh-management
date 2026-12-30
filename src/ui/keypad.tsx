@@ -1,24 +1,26 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
 import { press, typedPaise } from '../core/money.ts'
-import { iPhone, layers, panel, question, settings } from './app.ts'
+import { iPhone, layers, panel, question, room, settings } from './app.ts'
 import { Liquid } from './liquid.tsx'
 import { still, swallowTap } from './motion.ts'
 import { AppIcon, cx, Sign, Tick } from './parts.tsx'
 import { colour } from './theme.ts'
 
-const height = 57, gap = 5
+const gap = 5
+/** How high a key is. On a phone that is lower than an iPhone 15 Pro all of them give a little, and on a very low one more. */
+const high = () => Math.max(40, Math.round(57 - Math.min(7, -room.value / 4) - Math.max(0, (-room.value - 120) / 4)))
 /** How long a screen stays open to show that it was saved. The saving itself is already done, so this is only a flash. */
 export const farewell = () => still() ? 0 : 120
 
 /** A key answers as soon as a finger touches it, so quick typing with two thumbs never loses a digit. */
 const Key = ({ name, onPress, children, style }: { name: string; onPress: () => void; children: ComponentChildren; style?: object }) =>
-  <span class="press" style={{ position: 'relative', height, ...style }} onPointerDown={e => { if (e.button === 0) { tick(); onPress() } }}>
+  <span class="press" style={{ position: 'relative', height: high(), ...style }} onPointerDown={e => { if (e.button === 0) { tick(); onPress() } }}>
     <button type="button" aria-label={name} class="glass card circle title" style={{ width: '100%', height: '100%', borderRadius: 26 }} onClick={e => { if (e.detail === 0) onPress() }}>{children}</button>
     <Tap />
   </span>
-/** Every phone but the iPhone vibrates when asked. */
-const tick = () => { if (settings.vibration.value && !iPhone) navigator.vibrate?.(8) }
+/** Every phone but the iPhone vibrates when asked. Many cannot be felt when it is shorter than this. */
+const tick = () => { if (settings.vibration.value && !iPhone) navigator.vibrate?.(18) }
 /** An iPhone never vibrates for a website, except when a finger taps a real switch. So an unseen one lies over the key: the key types when it is touched, the switch ticks when it is let go. */
 const Tap = () => iPhone && settings.vibration.value ? <label class="tap" aria-hidden="true"><input type="checkbox" tabIndex={-1} ref={el => el?.setAttribute('switch', '')} /></label> : null
 
@@ -58,7 +60,7 @@ export function Keypad({ value, onType, title, hex = 0xA6EBC3, done = false, act
 /** The key that saves. A little of the category's colour rests at the bottom like liquid. Saving sends the arrow up,
     the liquid rises after it, and then a tick is drawn on top. */
 function DoneKey({ title, hex, ready, done, onClick }: { title: string; hex: number; ready: boolean; done: boolean; onClick: () => void }) {
-  const h = height * 2 + gap, tint = colour(hex), from = useRef<{ x: number; y: number }>(undefined)
+  const h = high() * 2 + gap, tint = colour(hex), from = useRef<{ x: number; y: number }>(undefined)
   return <button type="button" disabled={!ready} class={cx('press card col glass small b', ready && 'on')} aria-label={done ? 'Saved' : title}
     style={{ gridRow: 'span 2', alignItems: 'center', justifyContent: 'center', gap: 7, overflow: 'hidden', isolation: 'isolate', color: done ? '#101012' : ready ? 'var(--background)' : 'var(--muted)', padding: 1.3, ...(ready ? { background: 'linear-gradient(var(--ink), var(--ink)) content-box, var(--glass)' } : {}), '--line': 'currentColor', boxShadow: done ? `0 0 24px color-mix(in srgb, ${tint} 55%, transparent)` : 'none' } as never}
     // When the finger lifts, also while another finger is still on a digit.

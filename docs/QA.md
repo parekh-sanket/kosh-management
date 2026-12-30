@@ -2,9 +2,70 @@
 
 What was checked for a new feature, and every problem that was found. Newest first.
 
+## Every iPhone and Android (30 December 2026)
+
+Every page on 40 phones, from 280 wide to a tablet, with each page and list measured for things that overlap, are cut, or are out of reach. The iPhone 15 Pro is the same as before: every box, letter size and colour on 48 pages.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | On an iPhone SE, 8 Plus and 13 mini, part of the keypad was below the screen | The keys and what is above them give a little |
+| 2 | Below 375 wide, amounts and charts ran over each other or off the side | They get smaller with the phone |
+| 3 | The back button of an Android closed the whole app | It closes what was opened last |
+| 4 | A phone folded open showed the app in a drawn phone, as on a computer | It fills the height, in the middle |
+| 5 | Folding, turning or splitting the screen while typing left the page too high, without its keypad | It fits the new size, what was typed stays |
+| 6 | Putting the keyboard away with the back button left the keypad hidden | The keypad comes back |
+| 7 | A back press right after closing Settings did nothing | It goes on to Home |
+| 8 | On half of a screen, the category cards could not be reached, and "Can I buy it?" hid its answer | Home scrolls, and the answer is there |
+| 9 | Chrome refuses to share a backup file | It is shared as text, or kept in Downloads. Both can be restored |
+| 10 | After signing in on an Android, back showed Google's page again | Never, also after no or a problem |
+| 11 | Signing in without internet left the app for an error page of the browser | It says to check the internet |
+| 12 | A phone with an older version took a budget from another day for a second one, and deleted it on every phone | Older versions now leave it alone |
+| 13 | The day of a budget changed on two phones without internet left two budgets | The newest one goes on, earlier months stay |
+| 14 | On an Android, the add page jumped a little while it opened (only in this work, never online) | It moves as smoothly as before |
+| 15 | Some titles, colours and lists did not fit on a phone 320 wide | They fit |
+
+Number 12 was found before anyone could have such a budget: the version that made them was never online.
+
+**Not tried on a real Android or on another iPhone.** A computer imitated their sizes, their touch and their back button. How strong a vibration feels, signing in with Google on an Android, and how the Home Screen icon opens there need a real phone. The review that opens by itself may close the whole app with back, when nothing was touched before. Someone who goes back to an older version with a backup loses the day of a budget, never its amount.
+
+## Budgets from any day, and the first month (29 December 2026)
+
+A monthly budget can start on any day, and starts again on that day. Old budgets count exactly as before.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | A budget always began on the 1st | **From** is a day in a calendar |
+| 2 | In the first month a new budget said "Nothing spent on this before", though there were expenses this month | It says what was spent since the 1st, and what would be left |
+| 3 | "From December, No end" did not say that it repeats | "From 1 Dec, Every month", and below it when it starts again |
+| 4 | Changing the day back made it say that the budget already exists | It goes on with the one from before |
+| 5 | A change of the day for one month only saved a wrong plan | The old one stays around that month |
+| 6 | After changing the day, the old budget stood under "Coming up" | It is not shown any more, the months before keep it |
+| 7 | The small chart called spending on 3 December "Nov" for a budget from the 5th | The bars say "5 Nov" |
+| 8 | Two budgets from different days, made on two phones before signing in, both counted | The newest one counts from this month on |
+| 9 | From All, a new budget started with All | It starts with Me |
+| 10 | Me could be removed | Me always stays |
+
+Why number 2 was not found earlier: the tests looked at people with 6 to 12 months of expenses, never at someone in their first month. `tests/screens/first.ts` does that now, on every page.
+
+Checked for every start day over 5 years, so that no day is missed or counted twice, and with three phones that change days at random.
+
+## The category while adding an expense (29 December 2026)
+
+Changing the person goes straight to their first category, and a category can be added there.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | Going to someone without the category stopped with a question | Their first category is chosen, the amount and the note stay |
+| 2 | Swiping past someone without it would have lost the category that was chosen | It comes back with the next person who has it |
+| 3 | A new category could not be made from the list on this page | **Add category** is first in the list |
+| 4 | Making one that someone else already has only said that it exists | The same page offers it, for both |
+| 5 | A new category made only for someone else would have been chosen for this person | The one before stays chosen |
+
+Old expenses are not touched: changing the person of one is only saved with Done.
+
 ## Deleting the app and adding it again (29 December 2026)
 
-Not published yet. With nothing done before signing in, everything already came back the same.
+With nothing done before signing in, everything already came back the same.
 
 | # | Problem | Result |
 |---|---|---|
@@ -17,7 +78,7 @@ Tried with 700 expenses over 14 months, five things done before signing in, slow
 
 ## The month review (29 December 2026)
 
-Not published yet. Last month as a short animated story in a pop-up. It only reads expenses, and saves nothing but how often it was shown.
+Last month as a short animated story in a pop-up. It only reads expenses, and saves nothing but how often it was shown.
 
 | # | Problem | Result |
 |---|---|---|
@@ -134,6 +195,28 @@ Nothing that stores, counts or copies expenses was changed. `tests/screens/keybo
 | 7 | The tick beside the note came and went without any movement, and searching for an icon jumped to the top | Both move |
 
 Known limit: tried with an imitated iPhone keyboard, not on a real iPhone.
+
+## Before going live (30 December 2026)
+
+Every check ran once more on the version that goes live: 36 of 38 screen tests passed in one go. The two longest, `names` and `devices`, were stopped by the 4 minutes `npm run ready` gave each test, without a failure. Run to the end in parts, all 54 parts and all 40 phones passed. Those two now get more time.
+
+## Years of expenses (30 December 2026)
+
+Not published yet. Tried with 5 years (13,599 expenses) and 10 years (27,534), on a processor made 4 times slower. Opening, every page, All time, searching and adding already answered at once. How things are stored did not change.
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | Every time you left the app, the copy of the day was written again with every expense in it, also when nothing had changed | Only when something changed, or on another day |
+| 2 | Every sync went through all expenses several times, and wrote down everything it knew again, also when there was nothing new | Once, and only when something changed. Nothing new: nothing is written |
+| 3 | A new phone that lost the internet while it was fetching years of expenses started over | It goes on from there while the app stays open. If the app is closed halfway, it starts over |
+
+The free amount of the database is 20,000 changes and 50,000 reads a day, for everyone together. Only putting back a backup of about 10 years at once is more than that: the rest then follows the next day by itself.
+
+## Empty for 3 to 4 seconds on an iPhone (30 December 2026)
+
+Seen on an iPhone 15 Pro whose icon was added on or before 24 December. Its activity log has 16 timed openings: Kosh was shown 0.05 to 0.6 seconds after the iPhone began to load it. So most of the wait comes before any code of Kosh runs. In that time the iPhone shows the opening picture, and the one online when this icon was added was plain black.
+
+Others report that an iPhone keeps the picture from the day the icon was added; Apple does not say so. A new version of Kosh is then not enough: the icon has to be added again, after saving a backup. Not confirmed yet on the iPhone.
 
 ## An empty screen while opening (26 December 2026)
 

@@ -29,12 +29,12 @@ export function monthReview(store: Store, month: number, person?: string, now = 
   // "Usual" needs at least one month from beginning to end.
   const known = Array.from({ length: back }, (_, i) => monthRange(addMonths(range.from, -i - 1))).some(r => first !== undefined && r.to > first && isWhole(r, first))
   const top = store.totals({ ...q, range }).slice(0, 3).map(t => ({ id: t.id, paise: t.paise })), days = store.bars(q, range, 'day')
-  const main = overallBudget(store, person, moment), limit = main?.period === 1 ? main.paise : undefined, changes = known ? c.categories.filter(d => Math.abs(d.more) >= least) : []
+  const main = overallBudget(store, person, moment), limit = main?.period === 1 && !main.day ? main.paise : undefined, changes = known ? c.categories.filter(d => Math.abs(d.more) >= least) : []
   const up = changes.find(d => d.more > 0), down = changes.find(d => d.more < 0)
   // A day of the week counts by its average, so a month with five Sundays is not unfair.
   const unused = unusedDays(range, first), seen = days.length - unused >= 14, weekday = c.weekdays.reduce((best, paise, day) => paise > best.paise ? { day, paise } : best, { day: 0, paise: 0 })
   const [note] = store.noteTotals({ ...q, range }, 1)
-  const own = budgetsFor(store, undefined, moment).filter(b => b.period === 1 && b.person === person), kept = own.flatMap(b => { const spent = spentOf(store, b, moment); return spent > 0 && spent <= b.paise ? [{ id: b.categoryID, paise: b.paise - spent, part: spent / b.paise }] : [] })
+  const own = budgetsFor(store, undefined, moment).filter(b => b.period === 1 && !b.day && b.person === person), kept = own.flatMap(b => { const spent = spentOf(store, b, moment); return spent > 0 && spent <= b.paise ? [{ id: b.categoryID, paise: b.paise - spent, part: spent / b.paise }] : [] })
   // The whole budget first, then the one that was hardest to keep.
   const best = kept.find(k => !k.id) ?? kept.sort((a, b) => b.part - a.part)[0]
   const good = best ? { id: best.id, paise: best.paise, kept: true } : down ? { id: down.id, paise: -down.more, kept: false } : undefined

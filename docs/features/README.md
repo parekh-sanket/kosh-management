@@ -19,6 +19,7 @@ One page for each feature: what it does, its rules, where the code is, which tes
 | [Settings](settings.md) | Looks, lists and choices |
 | [Backup and export](backup-and-export.md) | Files to keep, and Excel |
 | [The copy online](copy-online.md) | Google sign-in and syncing |
+| [Every phone](phones.md) | iPhone and Android, small, large and folding, and the back button |
 | [Opening, offline and updates](offline-and-updates.md) | Always opens, updates itself |
 
 ## New here?

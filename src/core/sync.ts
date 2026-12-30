@@ -1,5 +1,4 @@
-import { monthRange } from './dates.ts'
-import { continued, goodBudget, monthNumber, sameBudget } from './plan.ts'
+import { blockAt, continued, givenWay, goodBudget, sameBudget, sameKind, sameUse } from './plan.ts'
 import { freshLists, type Budget, type Category, type Choice, type Expense, type Lists } from './model.ts'
 import type { Deletion, Times } from './disk.ts'
 import type { Store } from './store.ts'
@@ -23,10 +22,10 @@ export interface Cloud {
   get(key: string): Promise<Doc | undefined>
 }
 /** What the phone remembers about the copy. Below zero is a version that was deleted. */
-export interface SyncState { uid: string; email: string; seen: Record<string, number>; orders: Record<string, string>; cursor?: Cursor | undefined }
+export interface SyncState { uid: string; email: string; seen: Record<string, number>; orders: Record<string, string>; cursor?: Cursor | undefined; /** Knows budgets from any day (see `outside`). */ days?: true }
 /** The settings, each by its name. They are small, so they are compared as text. */
 export interface Prefs { read(): Record<string, string>; write(name: string, text: string): void; usual?(name: string): string | undefined }
-export const newState = (uid: string, email: string): SyncState => ({ uid, email, seen: {}, orders: {} })
+export const newState = (uid: string, email: string): SyncState => ({ uid, email, seen: {}, orders: {}, days: true })
 
 export const keyOf = (kind: string, id: string) => `${kind}.${encodeURIComponent(id)}`
 const split = (key: string) => { const at = key.indexOf('.'); return { kind: key.slice(0, at), id: decodeURIComponent(key.slice(at + 1)) } }
@@ -52,9 +51,20 @@ function usable(d: Doc) {
   } catch { return false }
 }
 
-/** The version of everything on this phone. */
+/** A budget from another day than the 1st is online as a kind that versions before 30 December 2026 leave alone. They do not know the day,
+    would take it for a second one of the same budget, and delete it on every phone. */
+const outside = (d: Doc): Doc => { if (d.gone || !d.key.startsWith('budgets.')) return d; const b = JSON.parse(d.data) as Budget; return b.day ? { ...d, data: JSON.stringify({ ...b, period: 'day' }) } : d }
+const inside = (d: Doc): Doc => {
+  if (d.gone || !d.key.startsWith('budgets.')) return d
+  try { const b = JSON.parse(d.data) as Omit<Budget, 'period'> & { period: unknown }; return b.period === 'day' ? { ...d, data: JSON.stringify({ ...b, period: 1 }) } : d } catch { return d }
+}
+
+/** The version of everything on this phone. Kept until something changes: with years of expenses this is the longest part of a sync. */
+const known = new WeakMap<Store, { at: number; all: ReadonlyMap<string, number> }>()
 function versions(store: Store) {
-  const all = new Map<string, number>()
+  const at = store.revision.peek(), last = known.get(store), all = new Map<string, number>()
+  if (last?.at === at) return last.all
+  known.set(store, { at, all })
   // Only what was really deleted counts as deleted, never something that is just missing.
   for (const d of store.deletions) all.set(keyOf(d.kind, d.id), -d.deletedAt)
   for (const kind of listKinds) for (const i of store.data[kind]) all.set(keyOf(kind, i.id), store.times[kind]?.[i.id]?.[1] ?? 1)
@@ -104,7 +114,7 @@ async function take(store: Store, cloud: Cloud, state: SyncState, docs: Doc[], f
     }
   }
 
-  const clean = first && ['people', 'payments', 'categories'].every(k => docs.some(d => !d.gone && d.key.startsWith(k + '.'))) && untouched(store), local = clean ? new Map<string, number>() : versions(store), seen = { ...state.seen }, orders = { ...state.orders }, taken: Doc[] = [], now = Date.now()
+  const clean = first && ['people', 'payments', 'categories'].every(k => docs.some(d => !d.gone && d.key.startsWith(k + '.'))) && untouched(store), local = new Map(clean ? [] : versions(store)), seen = { ...state.seen }, orders = { ...state.orders }, taken: Doc[] = [], now = Date.now()
   // Every phone starts with the same people and ways to pay. Removing one before signing in says nothing about the other phones.
   if (first) for (const [key, v] of local) if (v < 0 && !key.startsWith('expenses.')) local.delete(key)
   for (const d of docs) {
@@ -183,13 +193,21 @@ async function take(store: Store, cloud: Cloud, state: SyncState, docs: Doc[], f
   for (const c of lists.categories) for (const p of c.people) need('people', p)
   // The same budget made on two phones: the newest one stays.
   const age = (b: Budget) => times.budgets![b.id]?.[1] ?? 1, newest: Budget[] = []
+  const dropBudget = (b: Budget) => { gone.set(b.id, { kind: 'budgets', id: b.id, deletedAt: now, createdAt: times.budgets![b.id]?.[0] ?? now }); back.delete(b.id); remove('budgets', b.id) }
   // One that was made on a new phone before signing in goes on with the one that was online, so the limits of earlier months stay.
   if (first) for (const mine of lists.budgets.filter(b => b.period && !docs.some(d => d.key === keyOf('budgets', b.id)))) {
-    const old = lists.budgets.find(o => o.id !== mine.id && sameBudget(o, mine) && docs.some(d => d.key === keyOf('budgets', o.id)))
-    if (old && age(mine) > age(old)) set('budgets', continued(old, mine, monthNumber(monthRange(now, mine.period || 1).from)), times.budgets![old.id]?.[0] ?? now, Math.max(now, age(mine) + 1))
+    const online = lists.budgets.filter(o => o.id !== mine.id && sameUse(o, mine) && docs.some(d => d.key === keyOf('budgets', o.id))), month = blockAt(mine, now), old = online.find(o => sameKind(o, mine))
+    if (old && age(mine) > age(old)) set('budgets', continued(old, mine, month), times.budgets![old.id]?.[0] ?? now, Math.max(now, age(mine) + 1))
   }
   for (const b of [...lists.budgets].sort((a, b) => age(b) - age(a) || (a.id < b.id ? 1 : -1))) if (!newest.some(o => sameBudget(o, b))) newest.push(b)
-  for (const b of lists.budgets) if (!newest.includes(b)) { gone.set(b.id, { kind: 'budgets', id: b.id, deletedAt: now, createdAt: times.budgets![b.id]?.[0] ?? now }); back.delete(b.id); remove('budgets', b.id) }
+  for (const b of lists.budgets) if (!newest.includes(b)) dropBudget(b)
+  // Its day was changed on two phones, or it was made on both from another day: the older one counts until the newest begins.
+  for (const [i, b] of newest.entries()) for (const o of newest.slice(i + 1)) {
+    const old = lists.budgets.find(x => x.id === o.id)
+    if (!old || b.period !== 1 || !sameUse(b, old) || sameKind(b, old)) continue
+    const less = givenWay(old, b, now)
+    if (less === 'gone') dropBudget(old); else if (less) set('budgets', less, times.budgets![old.id]?.[0] ?? now, age(old) + 1)
+  }
 
   // Orders. One that was changed here since the last time stays.
   const mine = ordersOf(store.data, prefs)
@@ -223,6 +241,9 @@ async function take(store: Store, cloud: Cloud, state: SyncState, docs: Doc[], f
   state.seen = seen; state.orders = orders
 }
 
+/** What was already fetched when the internet was lost. A new phone has years to fetch, and goes on from there instead of starting over. */
+const halfway = new WeakMap<Store, { uid: string; from: string; cursor: Cursor | undefined; docs: Map<string, Doc>; odd: number }>()
+
 /** Something could not be stored here, so the copy online must not be told about it. */
 export class NotStored extends Error {}
 /** Brings both sides together once. `save` keeps the state on the phone, so a stop halfway goes on from there. */
@@ -231,14 +252,18 @@ export async function sync(store: Store, cloud: Cloud, state: SyncState, save: (
   // Something that was here is missing, and nobody deleted it: the phone lost it. Everything is fetched again.
   let lost = false
   for (const [key, v] of Object.entries(state.seen)) if (v > 0 && !here.has(key)) { delete state.seen[key]; lost = true }
-  if (lost) state.cursor = undefined
+  // A version before this one passed over what it did not know.
+  if (lost || !state.days) state.cursor = undefined
 
-  const docs = new Map<string, Doc>()
-  let cursor = state.cursor, odd = 0
+  const from = JSON.stringify(state.cursor ?? null), before = halfway.get(store), old = before?.uid === state.uid && before.from === from ? before : undefined
+  const half = old ?? { uid: state.uid, from, cursor: state.cursor, docs: new Map<string, Doc>(), odd: 0 }, { docs } = half
+  let { cursor, odd } = half
+  halfway.set(store, half)
   for (;;) {
     const page = await cloud.pull(cursor, pageSize)
-    for (const d of page.docs) { docs.delete(d.key); if (usable(d)) docs.set(d.key, d); else odd++ }
+    for (const d of page.docs.map(inside)) { docs.delete(d.key); if (usable(d)) docs.set(d.key, d); else odd++ }
     cursor = page.cursor ?? cursor
+    half.cursor = cursor; half.odd = odd
     if (page.docs.length < pageSize) break
   }
   if (odd) store.log('problem', `Copy online: ${odd} could not be read and ${odd === 1 ? 'was' : 'were'} left alone`)
@@ -247,8 +272,11 @@ export async function sync(store: Store, cloud: Cloud, state: SyncState, save: (
   if (docs.size) await take(store, cloud, state, [...docs.values()], first, prefs)
   await store.settled()
   if (store.failures !== failures || !store.isOpen) throw new NotStored('What came from online could not be stored')
-  state.cursor = cursor
-  await save()
+  // Mostly there is nothing new, and then there is nothing to write.
+  const news = first || lost || docs.size > 0 || !state.days || JSON.stringify(cursor ?? null) !== from
+  state.cursor = cursor; state.days = true
+  if (news) await save()
+  halfway.delete(store)
 
   const { items, orders } = waiting(store, state, prefs), refused: string[] = [], lists = items.findIndex(([key]) => key.startsWith('expenses.'))
   const send = async (all: typeof items) => {
@@ -256,7 +284,7 @@ export async function sync(store: Store, cloud: Cloud, state: SyncState, save: (
       // It may have been changed or deleted again while the parts before were on their way. The next round takes those.
       const now = versions(store), part = all.slice(i, i + partSize).filter(([key, v]) => now.get(key) === v)
       if (!part.length) continue
-      const no = new Set(await cloud.push(part.map(([key, v]) => docOf(store, key, v))) ?? [])
+      const no = new Set(await cloud.push(part.map(([key, v]) => outside(docOf(store, key, v)))) ?? [])
       for (const [key, v] of part) if (no.has(key)) refused.push(key); else state.seen[key] = v
       await save()
     }

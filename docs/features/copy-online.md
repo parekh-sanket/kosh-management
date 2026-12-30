@@ -15,6 +15,7 @@ Optional. Sign in with Google, and everything is copied in the background and co
 - Every account can only reach its own part. There is no sharing between accounts.
 - A red dot on Settings means new expenses are not being copied.
 - When someone else signs in on the same phone, the app asks first and then starts empty for them.
+- A new phone with years to fetch goes on where it was when the internet comes back, while the app stays open.
 
 ## In the code
 
@@ -22,7 +23,7 @@ Optional. Sign in with Google, and everything is copied in the background and co
 |---|---|
 | [`src/core/sync.ts`](../../src/core/sync.ts) | Bringing both sides together |
 | [`src/online/account.ts`](../../src/online/account.ts) | When it copies, and signing in and out |
-| [`src/online/google.ts`](../../src/online/google.ts) | Google's sign-in, also from the Home Screen of an iPhone |
+| [`src/online/google.ts`](../../src/online/google.ts) | Google's sign-in, also from the Home Screen of a phone |
 | [`src/online/cloud.ts`](../../src/online/cloud.ts) | Talking to Firestore |
 | [`src/online/config.ts`](../../src/online/config.ts) | Which Firebase project |
 | [`firestore.rules`](../../firestore.rules) | Who may read and write what |

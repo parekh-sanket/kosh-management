@@ -20,6 +20,8 @@ export interface Budget {
   paise: number
   /** Which amount from which month on (see plan.ts). Without it, it was always this one. */
   amounts?: { from: number; paise: number }[]
+  /** For one month long: the day it starts again, from 2 to 31. In a shorter month the last day. Without it, the 1st. */
+  day?: number
   /** The first and last day of its own dates, like 20261225. */
   first?: number; last?: number
 }
@@ -56,6 +58,8 @@ export const defaultCategories = (): Category[] => ([
 
 // MARK: People and ways to pay
 
+/** The first person: always there, and who it is about when nobody was chosen. */
+export const meID = 'me'
 export const defaultPeople = (): Choice[] => [{ id: 'me', name: 'Me', archived: false }, { id: 'home', name: 'Home', archived: false }, { id: 'wife', name: 'Wife', archived: false }]
 export const defaultPayments = (): Choice[] => [{ id: 'upi', name: 'UPI', archived: false }, { id: 'cash', name: 'Cash', archived: false }]
 export const freshLists = (): Lists => ({ people: defaultPeople(), payments: defaultPayments(), categories: defaultCategories(), orders: {}, budgets: [] })

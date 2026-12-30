@@ -5,3 +5,6 @@ export const firebase = {
 }
 /** The app as Google knows it. Also not secret. */
 export const googleClient = '477872910601-gn9rgniguqf1v6fu29vk6ajgt9h9av9d.apps.googleusercontent.com'
+
+/** Where the app was in the steps of the back button when it went to Google's page. */
+export const leftAt = 'google.left'

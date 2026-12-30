@@ -6,9 +6,11 @@ import { backupText, readBackup, spreadsheet } from '../core/backup.ts'
 import { dayMonth } from '../core/dates.ts'
 import { newFilter } from '../core/filter.ts'
 import { localDay } from '../core/store.ts'
-import { brief, choiceIcon, listed, newID, nouns, paymentIcons, peopleIcons, type Category, type Choice } from '../core/model.ts'
+import { brief, choiceIcon, listed, meID, newID, nouns, paymentIcons, peopleIcons, type Category, type Choice } from '../core/model.ts'
 import { account, getReady, signIn, signOut, status, syncNow, unsafe } from '../online/account.ts'
-import { calm, confirm, demo, filter, iPhone, noteCounts, present, reviewCounts, settings, speeds, store, tell, touch, warnChoices, root } from '../ui/app.ts'
+import { useBack } from '../ui/back.ts'
+import { canInstall, install } from '../ui/install.ts'
+import { calm, confirm, demo, filter, iPhone, noteCounts, present, question, reviewCounts, settings, speeds, store, tell, touch, warnChoices, root } from '../ui/app.ts'
 import { moves, place, still } from '../ui/motion.ts'
 import { Pour } from '../ui/liquid.tsx'
 import { safeTop } from '../ui/overlays.tsx'
@@ -46,7 +48,11 @@ export function Settings({ close, page: first }: { close: () => void; page?: Pag
   }, [at])
   // Swipe from the left edge to go back, as everywhere on iPhone. The page comes along with the finger, and the menu behind it.
   const hold = (x: number) => { const by = Math.max(x, 0), wide = root().offsetWidth, page = divs.current.get(finger.current.page!), menu = divs.current.get('menu'); if (page) page.style.transform = `translateX(${by}px)`; if (menu) menu.style.transform = `translateX(${by - wide}px)` }
-  const touches = {
+  // An Android does this for the whole app with its own swipe (src/ui/back.ts).
+  const seenMenu = useRef(!first)
+  if (!at.page && !at.held) seenMenu.current = true
+  useBack('settings', at.page && !at.held && seenMenu.current ? back : undefined)
+  const touches = !iPhone && touch ? {} : {
     onTouchStart: (e: TouchEvent) => { const t = e.touches[0]!; if (finger.current.on) return; finger.current = { id: at.page && !at.from && e.touches.length === 1 && t.clientX < 30 ? t.identifier : -1, x: t.clientX, y: t.clientY, then: performance.now(), on: false, page: at.page } },
     onTouchMove: (e: TouchEvent) => {
       const f = finger.current, t = [...e.touches].find(t => t.identifier === f.id)
@@ -65,7 +71,7 @@ export function Settings({ close, page: first }: { close: () => void; page?: Pag
       setAt(far && e.type !== 'touchcancel' ? { page: undefined, from: f.page! } : { page: f.page, from: 'menu' })
     },
   }
-  return <><Glow />{pages.map(page => <div key={page} ref={el => { if (el) divs.current.set(page, el); else divs.current.delete(page) }} class="fill" aria-hidden={page === at.from} style={{ pointerEvents: page === at.from ? 'none' : 'auto' }} {...touches} onTouchCancel={touches.onTouchEnd}>
+  return <><Glow />{pages.map(page => <div key={page} ref={el => { if (el) divs.current.set(page, el); else divs.current.delete(page) }} class="fill" aria-hidden={page === at.from} style={{ pointerEvents: page === at.from ? 'none' : 'auto' }} {...touches} onTouchCancel={(touches as { onTouchEnd?: (e: TouchEvent) => void }).onTouchEnd}>
     {page === 'menu' ? <Menu open={go} close={close} at={menuAt} /> : <Content page={page} back={back} close={close} />}
   </div>)}</>
 }
@@ -88,6 +94,7 @@ function Menu({ open, close, at }: { open: (page: Page) => void; close: () => vo
   return <Scroll scroller={list as RefObject<HTMLDivElement>} top={<SheetBar title="Settings" close={close} />}><div class="col" style={{ gap: 20, padding: '8px 16px calc(24px + var(--bottom))' }}>
     {fresh.value === 'ready' && <Group rows={[row('connection', 'suggested', 0xA6EBC3, 'A new version is ready', 'Tap to update')]} />}
     {first && <Group rows={[online()]} />}
+    {canInstall() && <Group rows={[<Item icon="phone" color={0xA9CFFF} title="Put Kosh on the Home Screen" detail="Opens like an app" onClick={install} arrow />]} />}
     <Group title="Look" rows={[
       row('appearance', 'appearance', 0xC5B4FF, 'Appearance', settings.appearance.value),
       row('speed', 'speed', 0xFFDF8C, 'Animations', speedName(settings.speed.value)),
@@ -110,9 +117,9 @@ function Menu({ open, close, at }: { open: (page: Page) => void; close: () => vo
 function Content({ page, back, close }: { page: Page } & PageProps) {
   const both = { back, close }, [tries, setTries] = useState(0)
   switch (page) {
-    case 'appearance': return <Choose title="Appearance" info="The colours of the whole app. Auto changes with your iPhone, for example in the evening." options={['Light', 'Dark', 'Auto'] as const} value={settings.appearance.value} onPick={v => { settings.appearance.value = v }} {...both} />
+    case 'appearance': return <Choose title="Appearance" info={`The colours of the whole app. Auto changes with your ${iPhone ? 'iPhone' : 'phone'}, for example in the evening.`} options={['Light', 'Dark', 'Auto'] as const} value={settings.appearance.value} onPick={v => { settings.appearance.value = v }} {...both} />
     case 'speed': return <Choose title="Animations" info="How fast pages open, charts draw themselves and liquid moves, everywhere in the app. Saving an expense is quick at every speed." options={speeds} name={speedName} value={settings.speed.value} onPick={v => { settings.speed.value = v; setTries(tries + 1) }} {...both}><SpeedSample key={tries} /></Choose>
-    case 'vibration': return <Choose title="Vibration" info={iPhone ? 'A light tick for every number you type. Your iPhone decides: System Haptics must be on in its Sounds & Haptics settings, and some iOS versions do not allow it.' : 'A light tick for every number you type.'} options={['On', 'Off'] as const} value={settings.vibration.value ? 'On' : 'Off'} onPick={v => { settings.vibration.value = v === 'On' }} {...both} />
+    case 'vibration': return <Choose title="Vibration" info={iPhone ? 'A light tick for every number you type. Your iPhone decides: System Haptics must be on in its Sounds & Haptics settings, and some iOS versions do not allow it.' : 'A light tick for every number you type. Your phone decides: on silent, or with its own touch vibration off, it can stay still.'} options={['On', 'Off'] as const} value={settings.vibration.value ? 'On' : 'Off'} onPick={v => { settings.vibration.value = v === 'On' }} {...both} />
     case 'message': return <Choose title="Pop-up after saving" info={`After you save an expense, it grows out of the ${safeTop.value >= 51 ? 'camera' : 'top'} on every page, with Edit and Delete. It gets small and goes away by itself. Swipe it up to make it small at once, and once more to send it away. When it is off, the expense is saved just the same, but you see budgets that are nearly used up only on Home and on the Budgets page.`} options={['On', 'Off'] as const} value={settings.message.value ? 'On' : 'Off'} onPick={v => { settings.message.value = v === 'On' }} {...both} />
     case 'review': return <ReviewSettings {...both} />
     case 'notes': return <Choose title="Note suggestions" info="On the page where you add an expense: notes you used before in that category, above the note. Tap one instead of typing it again." options={noteCounts} name={v => v ? `${v} notes` : 'Off'} value={settings.notes.value} onPick={v => { settings.notes.value = v }} {...both} />
@@ -172,8 +179,11 @@ function Sections({ back, close }: PageProps) {
 function Choices({ list, title, info, back, close }: { list: 'people' | 'payments'; title: string; info: string } & PageProps) {
   const all = store.active(list), byId = new Map(all.map(c => [c.id, c])), open = (choice: Choice) => present(done => <ChoiceEditor first={choice} list={list} close={done} />)
   return <Scroll top={<SheetBar title={title} back={back} close={close} />} bottom={<BottomBar><MainButton title={`Add ${nouns[list]}`} onClick={() => open({ id: newID(), name: '', archived: false })} /></BottomBar>}><div style={{ padding: '0 16px' }}><Info>{info}</Info>
-    <ReorderList ids={all.map(c => c.id)} height={65} onDrop={ids => { store.reorder(list, ids.map(id => byId.get(id)!)) }} draw={id => { const c = byId.get(id)!; return <Swipe actions={() => [{ name: 'Remove', sign: 'trash', red: true, run: () => askRemove(list, c) }]}>
-      <Button class="inner tile row" style={{ width: '100%', height: 60, gap: 12, padding: '0 18px 0 10px' }} onClick={() => open(c)}><ChoiceIcon choice={c} /><span class="b one grow">{c.name}</span><Handle /></Button></Swipe> }} />
+    <ReorderList ids={all.map(c => c.id)} height={65} onDrop={ids => { store.reorder(list, ids.map(id => byId.get(id)!)) }} draw={id => {
+      const c = byId.get(id)!, line = <Button class="inner tile row" style={{ width: '100%', height: 60, gap: 12, padding: '0 18px 0 10px' }} onClick={() => open(c)}><ChoiceIcon choice={c} /><span class="b one grow">{c.name}</span>{c.id === meID && list === 'people' && <span class="small m">Always here</span>}<Handle /></Button>
+      // The first person cannot be removed.
+      return c.id === meID && list === 'people' ? line : <Swipe actions={() => [{ name: 'Remove', sign: 'trash', red: true, run: () => askRemove(list, c) }]}>{line}</Swipe>
+    }} />
   </div></Scroll>
 }
 const askRemove = (list: 'people' | 'payments', c: Choice, then?: () => void) => confirm(`Remove ${brief(c.name)}?`, 'Old expenses stay. Add the same name again to bring it back.', 'Remove', () => sweep(c.id, () => { if (store.removeItem(list, c)) then?.() }))
@@ -186,7 +196,7 @@ function ChoiceEditor({ first, list, close }: { first: Choice; list: 'people' | 
     <div class="col" style={{ gap: 18, alignItems: 'center' }}><span key={icon} class="bubble"><IconTile name={icon} hex={hex} size={104} /></span><NameField value={c.name} onType={name => set({ ...c, name })} focus={!old} onDone={save} /></div>
     {/* Follows the name until you pick one. */}
     <IconGrid title="Icon" icons={payment ? paymentIcons : peopleIcons} selected={icon} hex={hex} onPick={icon => { set(now => ({ ...now, icon })); (document.activeElement as HTMLElement | null)?.blur() }} />
-    {old && store.active(list).length > 1 && <RemoveButton title={`Remove ${nouns[list]}`} onClick={() => askRemove(list, old as Choice, () => { closed.current = true; close() })} />}
+    {old && store.active(list).length > 1 && !(first.id === meID && list === 'people') && <RemoveButton title={`Remove ${nouns[list]}`} onClick={() => askRemove(list, old as Choice, () => { closed.current = true; close() })} />}
   </EditorPage>
 }
 
@@ -249,16 +259,22 @@ function Connection({ back, close }: PageProps) {
 /** Hands a file to the phone, which asks where to keep it. A computer puts it with the downloads. */
 async function hand(text: string, name: string, end: string, type: string) {
   const day = new Date(), two = (n: number) => String(n).padStart(2, '0'), file = new File([text], `${name} ${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}.${end}`, { type })
-  if (touch && navigator.canShare) {
+  const save = () => {
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(file); link.download = file.name; link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+  }
+  const share = async () => {
     // Some phones only pass on plain text. Never a download here: it opens on top of a Home Screen app, without a way back.
     const send = [file, new File([text], `${file.name}.txt`, { type: 'text/plain' })].find(f => navigator.canShare({ files: [f] }))
     try { if (!send) throw new Error('No way to share a file'); await navigator.share({ files: [send] }) }
     catch (e) { if ((e as Error).name !== 'AbortError') { store.log('problem', `Share: ${e}`); tell('Could not share the file', 'Please try again.') } }
     return
   }
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(file); link.download = file.name; link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+  if (!touch || !navigator.canShare) save()
+  else if (iPhone) await share()
+  // On an Android, sharing often has no way to just keep a file.
+  else question.value = { title: file.name, text: 'Keep it in the Downloads of this phone, or send it to another app.', buttons: [{ name: 'Save on this phone', run: save }, { name: 'Share', run: () => { void share() } }, { name: 'Cancel' }] }
 }
 function Backup({ back, close }: PageProps) {
   const input = useRef<HTMLInputElement>(null), [size, setSize] = useState<number>(), measure = () => { store.readLog().then(text => setSize(text.length), () => {}) }

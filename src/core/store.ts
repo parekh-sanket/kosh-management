@@ -3,9 +3,9 @@ import { addDays, inRange, startOfDay, type Range } from './dates.ts'
 import type { Change, Deletion, Disk, Saved, Times } from './disk.ts'
 import { money } from './money.ts'
 import {
-  brief, freshLists, newIcon, newID, nouns, type Budget, type Category, type Choice, type Expense, type Item, type Lists, type ListName, type Query,
+  brief, freshLists, newIcon, newID, nouns, type Budget, type Category, type Choice, type Expense, type Item, type Lists, type ListName, type Query, meID,
 } from './model.ts'
-import { amountIn, budgetRange, countsAfter, inForce, lengthName, monthNumber, monthStart, sameBudget, sameKind, withAmount } from './plan.ts'
+import { amountIn, budgetRange, counting, countsAfter, inForce, later, lengthName, monthNumber, sameBudget, sameKind, sameUse, startIn, withAmount } from './plan.ts'
 import { Table, type Row } from './table.ts'
 import { warning, type Warning } from './insights.ts'
 
@@ -43,6 +43,7 @@ export class Store {
   private failed = 0
   private pending = 0
   private stale = false
+  private copied = ''
   private disk: Disk
   constructor(disk: Disk) { this.disk = disk }
 
@@ -84,7 +85,14 @@ export class Store {
   refresh() { this.answers.clear(); this.table.forget(); this.revision.value++ }
   /** All that was changed is on the phone now. */
   settled() { return this.writing }
-  async backUp() { if (this.open) { await this.writing; try { await this.disk.backUp(localDay(Date.now())); this.log('backup', 'Daily backup saved') } catch (e) { this.log('problem', `Daily backup failed: ${e}`) } } }
+  /** The copy of today. It has everything in it, so with years of expenses it is only written again when something changed. */
+  async backUp() {
+    if (!this.open) return
+    await this.writing
+    const day = localDay(Date.now()), now = `${day} ${this.revision.peek()}`
+    if (this.copied === now) return
+    try { await this.disk.backUp(day); this.copied = now; this.log('backup', 'Daily backup saved') } catch (e) { this.log('problem', `Daily backup failed: ${e}`) }
+  }
   log(kind: string, text: string) { this.disk.log(`${localDay(Date.now())} ${new Date().toTimeString().slice(0, 8)} ${kind.padEnd(7)} ${text.replace(/\s*\n\s*/g, ' ')}`) }
   readLog() { return this.disk.readLog() }
   /** The first day of the log that stays when the old part is removed: the last 7 days. */
@@ -159,7 +167,7 @@ export class Store {
         if (at !== this.failed) return
         this.failed++
         this.undo.value = undefined; this.notice.value = undefined
-        this.problem.value = `Not saved: ${(error as Error)?.name === 'QuotaExceededError' ? 'your iPhone is full. Free some space and add it again.' : (error as Error)?.message ?? error}`
+        this.problem.value = `Not saved: ${(error as Error)?.name === 'QuotaExceededError' ? 'your phone is full. Free some space and add it again.' : (error as Error)?.message ?? error}`
       }
     })
   }
@@ -191,7 +199,7 @@ export class Store {
 
   save(expense: Expense): boolean {
     const row = this.table.get(expense.id), old = row && plain(row), e = plain(expense), now = Date.now()
-    const touched = this.data.budgets.flatMap(b => inForce(b, now) ?? []).filter(b => (!b.person || b.person === e.person) && (!b.categoryID || b.categoryID === e.categoryID) && inRange(budgetRange(b, now), e.date)), was = touched.map(b => warning(this, b, this.warnAt(), now)?.kind)
+    const touched = counting(this.data.budgets.flatMap(b => inForce(b, now) ?? []), now).filter(b => (!b.person || b.person === e.person) && (!b.categoryID || b.categoryID === e.categoryID) && inRange(budgetRange(b, now), e.date)), was = touched.map(b => warning(this, b, this.warnAt(), now)?.kind)
     const what = old ? `${this.describe(old)} → ${this.describe(e)}${old.note === e.note ? '' : ', note changed'}` : this.describe(e)
     if (!this.commit(old ? 'edit' : 'add', what, { put: e })) return false
     this.undo.value = !old ? { kind: 'added', expense: e } : same(old, e) ? undefined : { kind: 'changed', from: old, expense: e }
@@ -230,8 +238,8 @@ export class Store {
   item<N extends ListName>(name: N, id: string | undefined): Lists[N][number] | undefined { return this.list(name).find(i => i.id === id) as Lists[N][number] | undefined }
   name(list: ListName, id: string) { return this.item(list, id)?.name ?? 'Unknown' }
   category(id: string | undefined) { return this.item('categories', id) }
-  /** `id` if it can still be chosen, otherwise the first one in the list. */
-  usable(name: 'people' | 'payments', id?: string) { const items = this.active(name); return (items.find(i => i.id === id) ?? items[0])?.id ?? '' }
+  /** `id` if it can still be chosen, otherwise the usual one: Me for people, and the first one in the other lists. */
+  usable(name: 'people' | 'payments', id?: string) { const items = this.active(name); return (items.find(i => i.id === id) ?? (name === 'people' && items.find(i => i.id === meID) || items[0]))?.id ?? '' }
 
   /**
    * Adding a name that was removed before brings the old one back, together with its expenses. The same
@@ -264,6 +272,7 @@ export class Store {
 
   /** Unused items are deleted; used ones are hidden, so older expenses keep their names. */
   removeItem(name: ListName, item: Item): boolean {
+    if (name === 'people' && item.id === meID) { this.problem.value = `${brief(item.name)} always stays.`; return false }
     if (!this.active(name).some(i => i.id !== item.id)) { this.problem.value = `Keep at least one ${nouns[name]}.`; return false }
     // An expense that Undo can still bring back needs its category, person and way to pay.
     const back = this.undo.value && this.undo.value.kind !== 'added' ? this.undo.value.expense : undefined, from = this.undo.value?.kind === 'changed' ? this.undo.value.from : undefined
@@ -337,23 +346,27 @@ export class Store {
   planBudget(b: Budget, paise: number, from: number, until: number | undefined, now = Date.now()): boolean {
     const old = this.data.budgets.find(o => o.id === b.id), change = !!old && !sameKind(old, b)
     // Another length, person or category is another budget. The old one stays for the other months.
-    const next: Budget = change ? { ...b, id: newID() } : b, { amounts: _, first, last, ...rest } = next
+    const next: Budget = change ? { ...b, id: newID() } : b, { amounts: _, first, last, day, ...also } = next, rest = { ...also, ...(next.period === 1 && day && day > 1 ? { day } : {}) }
     const others = this.data.budgets.filter(o => o.id !== b.id), twin = next.period ? others.find(o => sameBudget(o, next)) : undefined
+    const end = until ?? Infinity, moved = change && sameUse(old, next)
+    // The same one from another day only comes instead of the one that is changed, or for a single month. Never beside it.
+    if (next.period && others.some(o => sameUse(o, next) && !sameKind(o, next) && [from + 1, ...(o.amounts ?? []).map(s => s.from)].some(m => m > from && m < end && amountIn(o, m) > 0))) return this.budgetExists(next)
     let made: Budget | undefined, rests: Budget | undefined
     if (!next.period) { made = { ...rest, paise, first: first!, last: last! }; if (others.some(o => sameBudget(o, made!))) return this.budgetExists(made) }
     else if (twin) {
       // One that ended earlier goes on, instead of a second one beside it.
-      const end = until ?? Infinity, busy = amountIn(twin, from) > 0 || !!twin.amounts?.some(s => s.from > from && s.from < end && s.paise > 0)
+      const busy = !moved && (amountIn(twin, from) > 0 || !!twin.amounts?.some(s => s.from > from && s.from < end && s.paise > 0))
       if (busy || old && !change) return this.budgetExists(next)
       made = withAmount(twin, false, from, until, paise)
     } else made = withAmount({ ...rest, paise, ...(old?.amounts && !change ? { amounts: old.amounts } : old && !change ? { paise: old.paise } : {}) }, !old || change, from, until, paise)
     if (!made) return false
     if (change && old.period) {
       // Own dates come beside one that repeats. A longer block began before this month: until now the old one counted.
-      const stop = old.period === next.period ? from : Math.max(monthNumber(now), from)
-      rests = next.period ? withAmount(old, false, stop, until, 0) : old
+      // From a later day in the month: the old one goes on until that day.
+      const stop = old.period !== next.period ? Math.max(monthNumber(now), from) : from + (later(next, old) ? 1 : 0)
+      rests = !next.period || stop >= end ? old : withAmount(old, false, stop, until, 0)
       // Without expenses before it, there is no past to keep it for.
-      if (rests && !countsAfter(rests, stop) && (this.firstDate === undefined || this.firstDate >= monthStart(stop))) rests = undefined
+      if (rests && !countsAfter(rests, stop) && (this.firstDate === undefined || this.firstDate >= (moved ? startIn(next, from) : startIn(old, stop)))) rests = undefined
     } else if (change && next.period && budgetRange(old, now).to <= now) rests = old
     return this.putBudgets('Saved', made, change ? [old.id] : [], rests ? [rests, made] : [made])
   }

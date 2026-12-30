@@ -1,5 +1,5 @@
 <h1 align="center">Kosh Management</h1>
-<p align="center"><b>A free expense manager app for your iPhone.</b><br>Add what you spend in a few taps, set budgets, and see where your money goes.<br>Works without internet. No ads, no tracking.</p>
+<p align="center"><b>A free expense manager app for iPhone and Android.</b><br>Add what you spend in a few taps, set budgets, and see where your money goes.<br>Works without internet. No ads, no tracking.</p>
 
 <p align="center"><img src="docs/photos/showcase.png" alt="Five pages of Kosh: the review of last month, adding an expense, Home, Budgets and Overview"></p>
 
@@ -10,16 +10,34 @@
 ## What it does
 
 - **Add an expense in seconds.** Tap a category, type the amount, tap Done. You can add up on the keypad: `120 + 45`.
-- **For the whole family.** Me, Home, Wife, or anyone you add. Each person has their own categories and budgets.
+- **For the whole family.** Me, Home, Wife, or anyone you add. Each person has their own categories and budgets, and a swipe on the name goes to the next one.
+- **A new category on the spot.** Add one while you add an expense, without losing what you typed.
 - **Budgets that show themselves.** Every budget is a glass that empties as you spend. You are warned before it is over.
 - **Last month as a story.** In the first days of a month, a short animated review: where it went, what changed, what went well. You can switch it off.
+- **A month from any day.** Start a budget on the 5th, or the day your salary comes, and it starts again on that day of every month.
 - **"Can I buy it?"** Type a price before you buy, and it tells you whether your budget allows it.
 - **Clear charts.** Where the money went, month by month, day by day, and what cost more than usual.
 - **Search and filters.** By person, category, way to pay, dates or note.
 - **Yours to arrange.** Your own categories, icons, colours, order, and a dark or light look.
+- **On every phone.** iPhone and Android, small, large or folding, with the back button of an Android too.
 - **Works without internet.** Everything is kept on your phone first. New versions come by themselves, or at once with **Update now**.
 - **A private copy online, if you want it.** Sign in with Google and get everything back on a new phone.
 - **Your data is yours.** Save a backup file, or export everything for Excel.
+
+## New
+
+<p align="center"><img src="docs/photos/new.png" alt="Adding a category while adding an expense, choosing the day a budget starts, and a budget that starts again on the 5th"></p>
+
+- **Add a category while you add an expense.** It is chosen straight away, and the amount and note stay. [More](docs/features/add-an-expense.md)
+- **Budgets from any day.** From the 5th, a budget counts from the 5th to the 4th, and starts again by itself. [More](docs/features/budgets.md)
+- **iPhone and Android, every size.** [More](docs/features/phones.md)
+- **Quick after years.** Tested with ten years of expenses: it still opens at once.
+
+## On your phone
+
+<p align="center"><img src="docs/photos/phones.png" alt="Kosh on a small phone, on a large Android and on a phone that is folded open"></p>
+
+A small phone, a large one, or one that folds open. [More about phones](docs/features/phones.md)
 
 ## The month review
 
@@ -39,11 +57,19 @@ The **+** stays on the screen, so adding an expense always comes first. [More ab
 | **What changed** | **Settings** | **Light look** |
 | <img src="docs/photos/review-change.png" width="220" alt="The month review: what went up and down"> | <img src="docs/photos/settings.png" width="220" alt="Settings"> | <img src="docs/photos/home-light.png" width="220" alt="Home in the light look"> |
 
-## Put it on your iPhone
+## Put it on your phone
+
+**iPhone**
 
 1. Open the app's web address in **Safari**.
 2. Tap **Share**, then **Add to Home Screen**, then **Add**.
 3. Open **Kosh** from your Home Screen, and always use that one. Safari and the Home Screen can keep separate data.
+
+**Android**
+
+1. Open the app's web address in **Chrome**, or the browser of your phone.
+2. In Kosh, tap **Settings**, then **Put Kosh on the Home Screen**, then **Install**. Or open the menu of the browser and tap **Add to Home screen**.
+3. No icon? Some phones, like those of Vivo, Oppo, Realme and Xiaomi, first want you to allow **Home screen shortcuts** for the browser in the phone's settings.
 
 There is no App Store and nothing to pay. On a computer the app is shown as an iPhone in the middle of the window.
 

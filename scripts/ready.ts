@@ -52,7 +52,7 @@ if (screens.length) {
   for (let i = 0; i < 60 && !await answers(); i++) await new Promise(o => setTimeout(o, 250))
   // One browser at a time: several make a laptop slow, and then movements are measured wrong.
   for (const [i, test] of screens.entries()) {
-    const [file, ...words] = test.split(' '), t = Date.now(), r = spawnSync(process.execPath, [`tests/screens/${file}.ts`, ...words], { encoding: 'utf8', timeout: 240_000, maxBuffer: 1e8 }), lines = (r.stdout + r.stderr).split('\n'), wrong = lines.filter(l => /^\s*FAIL|Error:/.test(l)), good = lines.filter(l => /^\s*ok /.test(l)).length
+    const [file, ...words] = test.split(' '), t = Date.now(), r = spawnSync(process.execPath, [`tests/screens/${file}.ts`, ...words], { encoding: 'utf8', timeout: ['names', 'devices'].includes(file!) ? 2_400_000 : 240_000 /* those two go through very many pages */, maxBuffer: 1e8 }), lines = (r.stdout + r.stderr).split('\n'), wrong = lines.filter(l => /^\s*FAIL|Error:/.test(l)), good = lines.filter(l => /^\s*ok /.test(l)).length
     const failed = wrong.length > 0 || r.status !== 0
     console.log(`${failed ? 'FAIL' : '  ok'}  ${i + 1} of ${screens.length}, ${test}: ${good} ok${wrong.length ? `, ${wrong.length} not` : ''}${r.status === null ? ', it did not finish' : ''}, ${seconds(t)}`)
     if (failed) { bad.push(test); console.log(wrong.slice(0, 12).map(l => '      ' + l.trim().slice(0, 300)).join('\n')) }

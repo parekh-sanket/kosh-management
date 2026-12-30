@@ -5,7 +5,8 @@ import { togetherID } from '../core/insights.ts'
 import { brief, hexOf, shortened } from '../core/model.ts'
 import { money, rounded, whole } from '../core/money.ts'
 import { monthReview, placesBefore, type Review } from '../core/review.ts'
-import { calm, entry, store, type Box } from '../ui/app.ts'
+import { calm, entry, store, wide as appWidth, type Box } from '../ui/app.ts'
+import { useBack } from '../ui/back.ts'
 import { showing as open } from '../ui/review.ts'
 import { Pour } from '../ui/liquid.tsx'
 import { glide, moves, pause, still } from '../ui/motion.ts'
@@ -32,7 +33,7 @@ function Counting({ paise, size, max, class: c }: { paise: number; size: number;
 const fitTo = (paise: number, size: number, max: number) => { const letters = [...money(paise).slice(1)].reduce((s, l) => s + (/[,.]/.test(l) ? .28 : .61), .55); return Math.min(size, Math.max(size * .4, max / letters)) }
 
 /** The room for a line of text, also on the smallest phone. */
-const wide = () => Math.min(300, innerWidth - 72)
+const wide = () => Math.min(300, appWidth.value - 72)
 
 /** One page: the picture, and below it what it says. */
 interface Page { key: string; color: number; seconds: number; picture: ComponentChildren; over: string; paise?: number; red?: boolean; text: string; foot?: ComponentChildren }
@@ -131,6 +132,7 @@ function Story({ month, person, from: box }: { month: number; person: string | u
     dark.current!.animate([{ opacity: getComputedStyle(dark.current!).opacity }, { opacity: 0 }], time)
     setTimeout(() => { open.value = undefined; then?.() }, pause(240))
   }
+  useBack('review', closing ? undefined : () => close())
   const review = useMemo(() => monthReview(store, month, person), [month, person, store.revision.value]), pages = pagesOf(review, person, close, () => { setAt(0); setRound(round + 1) }), last = pages.length - 1, page = pages[Math.min(at, last)]!
   const go = (by: number) => { if (at + by > last || gone.current) return; setAt(Math.max(at + by, 0)); if (at + by < 0) setRound(round + 1) }
   useLayoutEffect(() => { if (still()) return; card.current!.animate([{ transform: small(), opacity: 0 }, { opacity: 1, offset: .3 }, { transform: 'none', opacity: 1 }], moves(400)); dark.current!.animate([{ opacity: 0 }, { opacity: 1 }], pause(300)) }, [])

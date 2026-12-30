@@ -4,10 +4,10 @@ import { addMonths, dayOf, dayRange, monthName, monthRange, shortMonthName } fro
 import { newFilter } from '../core/filter.ts'
 import { cardBudget, comparison, overallBudget, spentOf, togetherID } from '../core/insights.ts'
 import { hexOf, type Category } from '../core/model.ts'
-import { lengthName } from '../core/plan.ts'
+import { daysOf, limitNote } from '../core/plan.ts'
 import { money, shortMoney, whole } from '../core/money.ts'
 import { account, status } from '../online/account.ts'
-import { add, addFor, boxOf, cardsPerRow, demo, homeTops, isAll, originOf, present, screen, settings, show, showExpenses, someone, store, suggestedCounts, type Origin } from '../ui/app.ts'
+import { across, add, room, wide, addFor, boxOf, cardsPerRow, demo, homeTops, isAll, originOf, present, screen, settings, show, showExpenses, someone, store, suggestedCounts, type Origin } from '../ui/app.ts'
 import { PersonPicker } from '../ui/dropdown.tsx'
 import { CardBudgetNote, Pour } from '../ui/liquid.tsx'
 import { useHold } from '../ui/motion.ts'
@@ -21,13 +21,13 @@ import { Settings } from './settings.tsx'
 
 // MARK: The top: the whole month, what is left, and today
 
-interface HomeMoney { month: number; today: number; budget: boolean; left: number; over: boolean; share: number; ofLimit?: string }
+interface HomeMoney { month: number; /** When the budget starts on another day than the 1st: what was spent on its days. */ own?: { days: string; paise: number; until: string }; today: number; budget: boolean; left: number; over: boolean; share: number; ofLimit?: string }
 function homeMoney(person: string | undefined, now: number): HomeMoney {
   const budget = overallBudget(store, person, now), used = budget ? spentOf(store, budget, now) : 0, limit = Math.max(budget?.paise ?? 0, 1), left = limit - used, whose = person ? { person } : {}
   return {
-    month: store.spentOn({ range: monthRange(now), ...whose }), today: store.spentOn({ range: dayRange(now), ...whose }), budget: !!budget, left, over: !!budget && left < 0, share: used / limit,
+    month: store.spentOn({ range: monthRange(now), ...whose }), ...(budget?.day ? { own: { days: daysOf(budget, now), paise: used, until: limitNote(budget, now) } } : {}), today: store.spentOn({ range: dayRange(now), ...whose }), budget: !!budget, left, over: !!budget && left < 0, share: used / limit,
     // A budget for longer than a month says so.
-    ...(budget ? { ofLimit: `of ${money(budget.paise)}${budget.id === togetherID ? ' together' : budget.period === 1 ? '' : `, ${budget.period ? lengthName(budget).toLowerCase() : lengthName(budget)}`}` } : {}),
+    ...(budget ? { ofLimit: `of ${money(budget.paise)}${budget.id === togetherID ? ' together' : budget.day ? '' : limitNote(budget, now)}` } : {}),
   }
 }
 type Part = 'month' | 'left' | 'today'
@@ -44,13 +44,13 @@ const LeftFigure = ({ money: m, onLiquid, max }: { money: HomeMoney; onLiquid?: 
 /** A glass ball that fills as you spend. Over the budget it is full of red. */
 function Ball({ money: m, name, color, stir, pour, open }: TopProps) {
   // The smallest screens get a smaller ball, or what stands beside it would not fit.
-  const wide = Math.min(document.getElementById('app')!.offsetWidth, innerWidth), size = wide < 350 ? 156 : 186, max = wide < 350 ? 54 : 77
+  const wide = Math.min(document.getElementById('app')!.offsetWidth, innerWidth), size = wide < 350 ? 156 : 186, max = Math.min(77, (wide - size) / 2 - 26.5)
   return <div class="row" style={{ gap: 6, padding: '0 6px', height: 186 }}>
     <Button style={{ flex: 1, minHeight: 80, textAlign: 'left' }} onClick={() => open('left')}><LeftFigure money={m} max={max} /></Button>
     <Button class="glass circle" style={{ width: size, height: size, flex: 'none', overflow: 'hidden' }} onClick={() => open('month')}>
       {m.budget && <Pour h={size} level={Math.min(m.share, 1) * .92} over={m.over} color={color} calm={5} pour={pour} stir={stir} ms={800} />}
       <span class="col center" style={{ position: 'relative', gap: 2, alignItems: 'center', whiteSpace: 'nowrap' }}>
-        <span class="small soft s80">{name}</span><Amount paise={m.month} size={34} max={size - 30} roll />{m.ofLimit && <span class="small soft s80" style={{ fontSize: fit(m.ofLimit, 13.5, size - 36) }}>{m.ofLimit}</span>}
+        <span class="small soft s80">{m.own?.days ?? name}</span><Amount paise={m.own?.paise ?? m.month} size={34} max={size - 30} roll />{m.ofLimit && <span class="small soft s80" style={{ fontSize: fit(m.ofLimit, 13.5, size - 36) }}>{m.ofLimit}</span>}
       </span>
     </Button>
     <Button class="row" style={{ flex: 1, minHeight: 80, justifyContent: 'flex-end' }} onClick={() => open('today')}><Figure name="Today" paise={m.today} right max={max} /></Button>
@@ -61,7 +61,7 @@ function Glasses({ money: m, name, color, stir, pour, open }: TopProps) {
   const small = { height: 81, padding: '0 16px', overflow: 'hidden', width: '100%' }
   return <div class="row" style={{ gap: 10, height: 172 }}>
     <Button class="glass card col grow" style={{ height: 172, padding: 18, gap: 2, whiteSpace: 'nowrap' }} onClick={() => open('month')}>
-      <span class="small soft">Spent in {name}</span><span class="grow" /><Amount paise={m.month} size={40} max={175} roll />{m.ofLimit && <span class="small soft one">{m.ofLimit}</span>}
+      <span class="small soft one" style={{ fontSize: fit(m.own?.days ?? `Spent in ${name}`, 13.5, wide.value < 393 ? wide.value - 230 : 999) }}>{m.own?.days ?? `Spent in ${name}`}</span><span class="grow" /><Amount paise={m.own?.paise ?? m.month} size={40} max={across(175)} roll />{m.ofLimit && <span class="small soft one">{m.ofLimit}</span>}
     </Button>
     <div class="col" style={{ gap: 10, width: 138, flex: 'none' }}>
       <Button class="glass card row" style={small} onClick={() => open('left')}>
@@ -81,7 +81,7 @@ function LineTop({ money: m, name, person, now, color, pour, open }: TopProps) {
   const place = (v: number, i: number) => `${(W * i / (count - 1)).toFixed(1)} ${(H - 3 - (H - 14) * v / top).toFixed(1)}`, line = (all: number[]) => all.length ? 'M' + all.map(place).join('L') : '', end = mine.length ? place(mine.at(-1)!, mine.length - 1).split(' ') : undefined
   const before = addMonths(monthRange(now).from, -1), days = `1–${Math.min(dayOf(now), r.usualDays.length)} ${shortMonthName(before)}`, more = Math.abs(r.more)
   const said = more < 100 ? `The same as ${days}` : `${whole(more)} ${r.more > 0 ? 'more' : 'less'} than ${days}`
-  const dash = (color: string, left = 0) => <span style={{ width: 14, height: 3, borderRadius: 2, background: color, marginLeft: left }} />
+  const dash = (color: string, left = 0) => <span style={{ width: 14, height: 3, borderRadius: 2, background: color, marginLeft: left, flex: 'none' }} />
   return <div class="glass card col" style={{ height: lineHeight, padding: 18, gap: 3 }}>
     <svg key={pour} class="draw" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ position: 'absolute', left: 0, width: '100%', bottom: 40, height: H, overflow: 'visible' }} aria-hidden="true">
       <defs><linearGradient id="under" x1="0" y1="0" x2="0" y2="1"><stop style={{ stopColor: color, stopOpacity: .4 }} /><stop offset="1" style={{ stopColor: color, stopOpacity: .02 }} /></linearGradient></defs>
@@ -89,12 +89,12 @@ function LineTop({ money: m, name, person, now, color, pour, open }: TopProps) {
       {end && <><path d={`${line(mine)}L${end[0]} ${H}L0 ${H}Z`} fill="url(#under)" /><path d={line(mine)} fill="none" stroke={color} stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /><circle cx={end[0]} cy={end[1]} r="4.5" fill="var(--ink)" /></>}
     </svg>
     <div class="row" style={{ alignItems: 'flex-start', position: 'relative' }}>
-      <Button class="col grow" onClick={() => open('month')}><span class="small soft">Spent in {name}</span><Amount paise={m.month} size={42} max={230} roll /></Button>
+      <Button class="col grow" onClick={() => open('month')}><span class="small soft">Spent in {name}</span><Amount paise={m.month} size={42} max={across(230)} roll /></Button>
       <Button onClick={() => open('today')}><Figure name="Today" paise={m.today} right max={90} /></Button>
     </div>
-    <Button class="row" style={{ gap: 5, whiteSpace: 'nowrap', position: 'relative' }} onClick={() => open('left')}>{m.ofLimit ? <><span class={cx('b', m.over && 'red')}>{money(Math.abs(m.left))} {m.over ? 'over' : 'left'}</span><span class="small soft one">{m.ofLimit}</span></> : <span class="b">Set a budget</span>}</Button>
+    <Button class="row" style={{ gap: 5, whiteSpace: 'nowrap', position: 'relative' }} onClick={() => open('left')}>{m.ofLimit ? <><span class={cx('b', m.over && 'red')}>{money(Math.abs(m.left))} {m.over ? 'over' : 'left'}</span><span class="small soft one">{m.ofLimit}{m.own?.until}</span></> : <span class="b">Set a budget</span>}</Button>
     <button type="button" aria-hidden="true" tabIndex={-1} class="grow" style={{ position: 'relative' }} onClick={() => open('month')} />
-    {r.months > 0 && <div class="row small soft" style={{ gap: 6, whiteSpace: 'nowrap', position: 'relative' }}>{dash(color)}{shortMonthName(now)}{dash(ink(.4), 6)}{shortMonthName(before)}<span class="grow" /><span style={{ color: 'var(--ink)', fontSize: fit(said, 13.5, 195) }}>{said}</span></div>}
+    {r.months > 0 && <div class="row small soft" style={{ gap: 6, whiteSpace: 'nowrap', position: 'relative' }}>{dash(color)}{shortMonthName(now)}{dash(ink(.4), 6)}{shortMonthName(before)}<span class="grow" /><span style={{ color: 'var(--ink)', fontSize: fit(said, 13.5, across(195)) }}>{said}</span></div>}
   </div>
 }
 /** The top of Home, in the look chosen in Settings. Liquid pours in when it opens or the person changes, and a wave runs through it when you save. */
@@ -156,6 +156,8 @@ export function tileGrid(count: number, columns: number, W: number, H: number) {
   return { frames, height: Math.max(H, full * tall + gaps) }
 }
 
+/** On half of a screen there is no room for the cards below the rest, so all of Home scrolls. */
+const half = () => room.value < -300
 /** The category cards. Tap one to add an expense, hold and drag one to move it, or just hold one for the layout choices. For all they stay in place, and nothing is added. */
 function Tiles({ person, cards, open, onHold }: { person: string | undefined; cards: Category[]; open: (c: Category, origin: Origin) => void; onHold: (c: Category) => void }) {
   const area = useRef<HTMLDivElement>(null), [size, setSize] = useState({ width: 0, height: 0 }), columns = settings.perRow.value
@@ -175,7 +177,7 @@ function Tiles({ person, cards, open, onHold }: { person: string | undefined; ca
     // Cards that are not on this grid keep their place in the full order.
     onDrop: ids => { if (!person) return; const next = ids.values(); store.arrange(person, store.categoriesFor(person).map(c => byId.has(c.id) ? store.category(next.next().value)! : c)) },
   })
-  return <div ref={area} class={grid.height > size.height + 1 ? 'scroll' : 'grow'} style={{ minHeight: 0 }}>
+  return <div ref={area} class={grid.height > size.height + 1 ? 'scroll' : 'grow'} style={half() ? { flex: 'none', height: Math.ceil((cards.length + (person ? 1 : 0)) / columns) * 95 } : { minHeight: 0 }}>
     <div ref={box} style={{ position: 'relative', height: size.height ? grid.height : 0 }}>
       {size.width > 0 && cards.map(c => {
         const f = grid.frames[order.indexOf(c.id)] ?? last, at = put(c.id, f)
@@ -215,7 +217,7 @@ export function Home() {
   const open = (c: Category, origin: Origin) => person ? add(c.id, person, { origin }) : addFor(c.id, { origin }), hold = (category?: Category) => present(close => <HomeLayoutSheet category={category} close={close} />, { small: true }), held = useHold(500, () => hold()), below = useEnter(person)
   return <div class="page">
     <TopBar extra={<ReviewButton />}><PersonPicker value={person} onPick={show} all /></TopBar>
-    <div class="col grow" style={{ gap: 10, padding: '0 16px calc(76px + 4px + var(--bottom))', minHeight: 0 }}>
+    <div class={cx('col grow', half() && 'pad')} style={{ gap: 10, padding: '0 16px calc(76px + 4px + var(--bottom))', minHeight: 0 }}>
       <div data-land style={{ flex: 'none' }} {...held}>
         <HomeTop person={person} open={part => { if (part === 'month') screen.value = 'Overview'; else if (part === 'left') screen.value = 'Budgets'; else showExpenses(newFilter({ when: 'day', ...(person ? { person } : {}) })) }} />
       </div>

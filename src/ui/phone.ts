@@ -1,6 +1,7 @@
 import { follow } from '../core/filter.ts'
 import { sameDay } from '../core/dates.ts'
-import { closeLayer, closePanel, covered, demo, filter, iPhone, layers, panel, question, root, settings, space, store } from './app.ts'
+import { closeLayer, closePanel, covered, demo, filter, iPhone, layers, panel, question, room, root, settings, space, store, touch, wide } from './app.ts'
+import { startBack } from './back.ts'
 import { glide } from './flow.ts'
 import { safeTop } from './overlays.tsx'
 import { isDark } from './theme.ts'
@@ -19,16 +20,38 @@ export function startPhone() {
 
   // MARK: Size and keyboard
   const probe = document.createElement('div'), view = visualViewport, typingIn = () => !!document.activeElement?.matches('input:not([type=checkbox])')
-  probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--top)'
+  probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--top);width:var(--bottom)'
   root().after(probe)
-  // On a computer it is a phone in the middle of the window.
-  let full = 0, seen = 0, whole = 0
+  const android = touch && !iPhone, sight = document.querySelector<HTMLMetaElement>('meta[name=viewport]')!, usual = sight.content
+  page.classList.toggle('android', android)
+  /** The keyboard of an Android should slide over the page (not every browser listens, see `fit`). A screen narrower than 320, like the outside of an old folding phone, shows all of it a little smaller. */
+  const see = () => { const want = `${screen.width < 320 ? usual.replace('width=device-width, initial-scale=1, maximum-scale=1', 'width=320') : usual}, interactive-widget=resizes-visual`; if (sight.content !== want) sight.content = want }
+  // On a computer it is a phone in the middle of the window. A tablet, or a phone that folds open, has the app in the middle at its full height.
+  let full = 0, seen = 0, whole = 0, across = 0, high = 0, away = 0
+  /** Newer browsers let the keyboard slide over the page when asked, so there a page that gets lower is a smaller window. */
+  const slides = Number(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1] ?? /Firefox\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 0) >= 132
   try { [seen = 0, whole = 0] = (localStorage.getItem('keyboard') ?? '').split(' ').map(Number) } catch { /* Starts as new. */ }
   const fit = () => {
-    const desk = innerWidth > 500 && innerHeight > 440, need = 880
-    page.classList.toggle('desk', desk); page.classList.toggle('short', desk && innerHeight < need)
+    if (android) {
+      see()
+      // Folded open, turned, or half of the screen: what is typed stays, but the keyboard and an open list start again from the new size.
+      if (across && across !== innerWidth) { if (typingIn()) (document.activeElement as HTMLElement).blur(); full = 0 }
+      if (slides && innerHeight !== high) full = 0
+      if (high && panel.value && !typingIn() && (across !== innerWidth || innerHeight !== high)) closePanel()
+      across = innerWidth; high = innerHeight
+    }
+    const large = innerWidth > 500 && innerHeight > 440, desk = large && !touch, need = 880
+    page.classList.toggle('desk', desk); page.classList.toggle('broad', large && touch); page.classList.toggle('short', desk && innerHeight < need)
     page.style.setProperty('--zoom', String(Math.min(1, innerHeight / need)))
     safeTop.value = desk ? 59 : probe.offsetHeight
+    // Not while typing: some browsers make the page lower for the keyboard, and then everything would jump.
+    const measure = () => {
+      // An app that an iPhone opened too low for a moment is still as high as the screen.
+      const high = (navigator as { standalone?: boolean }).standalone ? Math.max(screen.height, root().offsetHeight) : root().offsetHeight
+      const less = Math.min(0, high - safeTop.value - Math.max(desk ? 34 : probe.offsetWidth, 16) - 759)
+      wide.value = root().offsetWidth; room.value = less
+      page.style.setProperty('--room', `${less}px`); page.classList.toggle('low', less < -50)
+    }
     // The keyboard of a phone slides over the page. The page stays as it is, so nothing blinks: only what has to be seen while typing
     // moves up, by as much as is needed. Where the page is taller, it can scroll further.
     // Only while something is being typed: after Google's page, an iPhone can say that nothing of the app is visible, and it would shrink to nothing.
@@ -45,7 +68,14 @@ export function startPhone() {
         if (list && box && (box.top < top + safeTop.value + 60 || box.bottom > top + full - height - 8)) at!.scrollIntoView({ block: 'center' })
       })
     }
-    if (desk || !view || !typing) { put(0, 0); full = app.offsetHeight; if (full !== whole) seen = 0; return }
+    // Some browsers make the page lower for the keyboard. It stays as high as it was.
+    if (android) {
+      app.style.minHeight = typing && full ? `${full}px` : ''
+      if (!full) full = app.offsetHeight
+      // Its back button puts the keyboard away, but leaves the field chosen. Then nothing is being typed any more.
+      if (typing && covered.value && view && view.height > full - 80) { clearTimeout(away); const field = document.activeElement as HTMLElement; away = window.setTimeout(() => { if (document.activeElement === field && view.height > full - 80) field.blur() }, 250) }
+    }
+    if (desk || !view || !typing) { put(0, 0); full = app.offsetHeight; if (full !== whole) seen = 0; measure(); return }
     if (scrollY) scrollTo(0, 0)
     // Exactly the part of the screen that can be seen: an iPhone also moves it down, not only makes it smaller.
     if (view.height < full - 80 && view.height > full * .3 && view.scale < 1.05) { if (Math.abs(seen - view.height) > 1) { seen = Math.round(view.height); whole = full; try { localStorage.setItem('keyboard', `${seen} ${full}`) } catch { /* Next time again. */ } } put(Math.round(view.offsetTop), full - Math.round(view.height)) }
@@ -81,6 +111,7 @@ export function startPhone() {
   document.addEventListener('touchstart', () => {}, { passive: true })
   for (const kind of ['gesturestart', 'dblclick']) document.addEventListener(kind, e => e.preventDefault())
 
+  startBack()
   addEventListener('keydown', e => {
     if (e.key !== 'Escape') return
     if (question.value) question.value = undefined; else if (panel.value) closePanel(); else { const top = layers.value.filter(l => !l.closing).at(-1); if (!top) return; closeLayer(top.id) }

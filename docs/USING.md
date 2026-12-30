@@ -12,9 +12,11 @@
 4. Choose the day and how you paid. It starts with today and your first way to pay.
 5. Tap **Done**. It is saved at once, also without internet.
 
+No category that fits? Tap the category at the top left, then **Add category**. Use one that someone else has, or make a new one. It is chosen for this expense.
+
 A message at the top lets you **Edit** or **Delete** it straight after. It gets small and goes away by itself. Swipe it up to make it small at once, or switch it off under **Settings > Pop-up after saving**.
 
-To add it for someone else, tap the name at the top right and choose the person. Or swipe up or down on the name to go to the next person or the one before. This works on every page. Kosh stays with that person until you choose someone else, also after Done and after closing the app.
+To add it for someone else, tap the name at the top right and choose the person. Or swipe up or down on the name to go to the next person or the one before. This works on every page. If that person does not have the category, their first one is chosen, and what you typed stays. Kosh stays with that person until you choose someone else, also after Done and after closing the app.
 
 **All**, in the same list, shows what everyone spent together. Nothing is saved there: tap a category or **+** and Kosh asks who it is for, goes to that person, and opens the add page. Changing or deleting an expense works the same way. Kosh always opens with the last person, never with All.
 
@@ -55,7 +57,7 @@ You can hide and reorder the sections under **Settings, Overview screen**.
 1. Tap **New budget**.
 2. Choose who it is for, and one category or all of them.
 3. Type the limit. Your last months are shown next to it, and you can tap one to use its amount.
-4. Choose how long it lasts, and tap **Save**.
+4. Choose how long it lasts, and with **From** the day it starts. From the 5th, it starts again on the 5th of every month. Then tap **Save**.
 
 A budget for **All** is its own budget for everyone together. Without one, All shows everyone's own monthly budgets added up, once every person has one.
 
@@ -124,7 +126,7 @@ Your expenses are on your phone. **Deleting the app deletes them**, so do one of
 ## Budgets over time
 
 - **A new amount never changes the past.** Open a budget, type the new amount and save. It counts from this month on, and the months before keep the amount they had.
-- **From** picks another month to start in, also one that is still to come.
+- **From** picks another month to start in, also one that is still to come. **Another day** in that list changes the day it starts on; the months before stay as they were.
 - **Until** with a new amount makes that amount count only so long. After that, the earlier amount comes back.
 - **Until** with the amount unchanged ends the budget after that month.
 - **Own dates** is a budget for exact days, such as a trip from 10 to 25 January. It counts once.
@@ -138,6 +140,10 @@ From the 1st to the 5th Kosh opens with a short animated review of last month. I
 ## Common questions
 
 **Can the iPhone delete my expenses by itself?** Safari's 7-day clean-up skips apps on the Home Screen. An iPhone that is almost full can still remove data, and deleting the app removes it too. Sign in with Google, and there is always a copy to get back. A red dot on the Settings button means new expenses are not being copied online.
+
+**Does it work on Android?** Yes, with everything it does on an iPhone. The back button closes what is open, and goes to Home before it leaves the app. To put it on the Home Screen, see [Put it on your phone](../README.md#put-it-on-your-phone).
+
+**It does not vibrate on my Android.** Switch it on in **Settings > Vibration**. A phone on silent, or with its own touch vibration off, can stay still. Firefox does not let websites vibrate.
 
 **Do I have to add it to the Home Screen again after an update?** No. A new version is fetched by itself while you are online. A green dot on the Settings button says it is there: tap **Update now** in Settings, or it shows the next time you open the app. Your expenses stay as they are.
 

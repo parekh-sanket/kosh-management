@@ -98,7 +98,8 @@ function OpenPanel({ panel: p, closing }: { panel: Panel; closing: boolean }) {
     <div ref={dark} style={{ position: 'absolute', inset: 0, background: 'var(--shade)', animation: closing ? 'out calc(.17s * var(--pace)) forwards' : 'in calc(.2s * var(--pace))' }} onClick={closePanel} />
     {/* The second half of a double tap lands here, on top of the button. */}
     <button type="button" aria-hidden="true" tabIndex={-1} style={{ position: 'absolute', left: b.x, top: b.y, width: b.width, height: b.height }} onClick={() => { closePanel(); if (performance.now() - p.opened < twice) p.twice?.() }} />
-    <div ref={menu} class={cx('menu card glass', closing && 'closing')} style={{ background: 'var(--panel)', left: Math.min(Math.max(x, 12), Math.max(12, size.width - width - 12)), width, ...(below ? { top: b.y + b.height + 8 } : { bottom: size.height - b.y + 8 }), maxHeight: Math.min(400, Math.max(120, room - 24)), transformOrigin: `${middle ? 50 : right ? 100 : 0}% ${below ? 0 : 100}%` }} role="dialog">
+    <div ref={menu} class={cx('menu card glass', closing && 'closing')} style={{ background: 'var(--panel)', left: Math.min(Math.max(x, 12), Math.max(12, size.width - width - 12)), width, ...(below ? { top: b.y + b.height + 8 } : { bottom: size.height - b.y + 8 }), // Not into the clock, where there is little room above.
+      maxHeight: Math.min(400, Math.max(120, room - (!below && size.height < 852 ? 16 + safeTop.value : 24))), transformOrigin: `${middle ? 50 : right ? 100 : 0}% ${below ? 0 : 100}%` }} role="dialog">
       <div ref={list} class="scroll" style={{ position: 'relative' }}>{p.draw(closePanel)}</div>
     </div>
   </div>
@@ -156,7 +157,7 @@ export function IslandNotice() {
   // All of it is there before the first message, or that one would not move.
   if (!e) return <div ref={box} class="island" aria-hidden="true">{shape('edge')}{shape('body')}<div class="said" />{island && <><button type="button" class="open-again" tabIndex={-1} /><span class="near" /><span class="near right small b" /></>}</div>
   const category = store.category(e.categoryID), tint = deleted ? '#ff8f9b' : colour(hexOf(category))
-  const head = island ? 42 : 12, wide = Math.min(371, root()?.offsetWidth - 22 || 371), high = head + 118, amount = money(e.paise).slice(1), pill = Math.min(wide, 126 + 2 * (18 + Math.max(30, shortMoney(e.paise).length * 9)))
+  const head = island ? 42 : 12, wide = root()?.offsetWidth - 22 || 371, high = head + 118, amount = money(e.paise).slice(1), pill = Math.min(wide, 126 + 2 * (18 + Math.max(30, shortMoney(e.paise).length * 9)))
   const who = `${shortened(store.name('categories', e.categoryID), 16)}, ${shortened(store.name('people', e.person), 16)}`, over = w?.kind === Kind.over
   const button = (name: string, run: () => void, red = false) => <Button label={`${name}, ${money(e.paise)}`} class="grow" style={{ height: 46 }} onClick={() => { if (performance.now() - since.current > 350) run() }}><span class="pill small b" style={{ width: '100%', height: 38, padding: '0 15px', background: red ? 'rgb(255 92 108 / .2)' : 'rgb(255 255 255 / .16)', color: red ? '#ff8f9b' : '#fff' }}>{name}</span></Button>
   const buttons = <>{button('Edit', () => {

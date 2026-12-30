@@ -1,6 +1,6 @@
 import { ok, openPhone, step, U } from './lib.ts'
 // Closing: in one piece, as fast as it should be, gone before it is taken away, and never in the way of what comes next.
-const p = await openPhone(U + '?demo=6'), q = await openPhone(U + '?demo=6')
+const p = await openPhone(U + '?demo=6', { iPhone: true }), q = await openPhone(U + '?demo=6', { iPhone: true })
 type P = typeof p
 const page = (o: P) => o.run<{ opacity: number; transform: string; tall: number; dead: boolean }>("(()=>{const e=document.querySelector('[role=dialog]');if(!e)return{opacity:-1,transform:'',tall:0,dead:!document.querySelector('#app>.fill>.fill').contains(document.elementFromPoint(104,500))};const c=getComputedStyle(e);return{opacity:+c.opacity,transform:c.transform,tall:e.offsetHeight,dead:false}})()")
 /** Follows something from frame to frame while it closes. */

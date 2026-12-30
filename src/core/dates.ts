@@ -52,6 +52,9 @@ export function monthRange(at: number, months = 1): Range {
 export const yearRange = (at: number) => monthRange(at, 12)
 export function weekRange(at: number): Range { const today = startOfDay(at), from = addDays(today, -((weekdayOf(today) - firstWeekday + 7) % 7)); return { from, to: addDays(from, 7) } }
 
+/** The 1st, the 22nd, the 13th. */
+export const dayName = (n: number) => `the ${n}${n > 10 && n < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
+
 export const sameDay = (a: number, b: number) => startOfDay(a) === startOfDay(b)
 export const sameMonth = (a: number, b: number) => monthsBetween(a, b) === 0
 export const sameYear = (a: number, b: number) => year(a) === year(b)

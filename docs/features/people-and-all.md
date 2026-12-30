@@ -14,6 +14,7 @@ Every expense belongs to one person: Me, Home, Wife, or anyone you add. The name
 - Kosh never opens with All, but with the last person.
 - A budget for All can be set, as it belongs to nobody.
 - Removing a person hides them. Their old expenses stay, with their name.
+- The first person (Me) always stays: it can get another name or icon, but cannot be removed. It is the one the app starts with when nobody was chosen.
 - With only one person there is no name to choose and no All.
 
 <br clear="right">
