@@ -196,6 +196,33 @@ Nothing that stores, counts or copies expenses was changed. `tests/screens/keybo
 
 Known limit: tried with an imitated iPhone keyboard, not on a real iPhone.
 
+## The year review, and adding an expense again (31 December 2026)
+
+| | What was found | What was done |
+|---|---|---|
+| 1 | "Watch again" on the last page would have worked only once: it remembered an old count | It counts from now. The test does it twice |
+| 2 | On the smallest phone, with amounts of crores, "a month" broke into two lines and left its box | The words above say that it is an average month. The test now looks for this |
+| 3 | The note that cost the most in the year stood under the costliest day, as if it belonged to that day | It starts with "All year:" |
+| 4 | In January the year and December could open one after the other | At least an hour between them, and one button on Home that asks which |
+| 5 | Someone with only one month would see the same story twice | The year only opens by itself with two months or more |
+| 6 | Five quick taps on Again | One expense, not five |
+
+A second round read every sentence in 16 situations, and watched every movement frame by frame:
+
+| | What was found | What was done |
+|---|---|---|
+| 7 | With the same amount in every month it said "January cost the most" | It says "No month stood out", with the average |
+| 8 | One of two equal days was called the costliest | That page is left out |
+| 9 | When the biggest category was removed, the next one was called "your biggest" | It only gives the amount |
+| 10 | "Least: January", although another month had no spending | Left out |
+| 11 | With a single day of expenses, a page repeated the same amount | Left out |
+| 12 | Closing a review, also of a month: it was taken away while it could still be seen a little | It is taken away after the movement |
+| 13 | **+** over a review, also of a month: it was gone at once | It fades |
+
+Expenses saved by the version before this one, opened with this one: exactly the same.
+
+Ten years of expenses, on a processor four times slower: a year opens in about 0.03 seconds. A slow recount of random years agrees with every amount.
+
 ## Before going live (30 December 2026)
 
 Every check ran once more on the version that goes live: 36 of 38 screen tests passed in one go. The two longest, `names` and `devices`, were stopped by the 4 minutes `npm run ready` gave each test, without a failure. Run to the end in parts, all 54 parts and all 40 phones passed. Those two now get more time.
@@ -211,6 +238,35 @@ Not published yet. Tried with 5 years (13,599 expenses) and 10 years (27,534), o
 | 3 | A new phone that lost the internet while it was fetching years of expenses started over | It goes on from there while the app stays open. If the app is closed halfway, it starts over |
 
 The free amount of the database is 20,000 changes and 50,000 reads a day, for everyone together. Only putting back a backup of about 10 years at once is more than that: the rest then follows the next day by itself.
+
+## The review comes back, and only for one person (1 January 2027)
+
+| # | Problem | Result |
+|---|---|---|
+| 1 | The review of a month opened up to 3 times, also when you had seen all of it | After its last page it never opens by itself again, for that month. The same for a year. It is kept with the settings, so also on a new phone |
+| 2 | It was only about the person chosen at the top, and nothing showed that others have one too | A row with All and everyone, in the month and in the year. The person chosen for the app stays |
+| 3 | "You spent" also when it was for someone else | "You spent for Wife in December" |
+
+On the 1st of a month some screen tests find too little to work with: the version before this one fails the same ones that day. `CLOCK=2026-12-31T12:00` in front of a test does as if it were another day, and then all of them pass.
+
+`tests/screens/review-people.ts` compares every total with a slow count of all expenses.
+
+## A black screen, also after adding the icon again (1 January 2027)
+
+Seen on an iPhone 15 Pro. Until now everything was tried in Chrome. This time also in WebKit, the engine of an iPhone, on a Mac: with scripts and styles that come 3 seconds late, and with the processes of the page ended while it was away, which is what an iPhone does to save memory.
+
+| # | What was found | Result |
+|---|---|---|
+| 1 | With slow scripts and styles, the opening picture is laid out within 0.1 seconds after the page arrives | Good already |
+| 2 | When the process that draws was ended, the soft light behind every page stayed away: the background was pure black until the next start | Drawn again each time you come back |
+| 3 | When the page opened while nobody looked at it, the opening picture was never taken away | Taken away at once |
+| 4 | Should a phone stop drawing after you come back, the screen would stay as it is. Not seen in a test | After 3 seconds the app starts again by itself, once. Everything is stored first |
+
+The activity log now also says how long the app was away before it started, and how long it took to draw after coming back. `tests/screens/back.ts`.
+
+The activity log of that iPhone agrees. Of 16 openings that were drawn at once, all but the first after adding the icon took 0.04 to 0.55 seconds from the moment the iPhone began to load Kosh. Twice the iPhone had started Kosh by itself while it was away: once nothing was drawn until someone came back 41 minutes later, once not at all. That is number 3. The log now says it when that happens.
+
+What remains is the iPhone itself. After an app was closed completely, others measured about 2 seconds of black in an iPhone simulator before the iPhone shows even the opening picture ([report](https://github.com/bzumik1/nfnn/pull/420)). A web app cannot change that part. None of this was tried on a real iPhone.
 
 ## Empty for 3 to 4 seconds on an iPhone (30 December 2026)
 

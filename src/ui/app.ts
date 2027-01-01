@@ -2,7 +2,7 @@ import { effect, signal, type Signal } from '@preact/signals'
 import type { ComponentChildren, VNode } from 'preact'
 import { newFilter, type Filter } from '../core/filter.ts'
 import { dayTitle } from '../core/dates.ts'
-import { brief, shortened, type Expense, type Lists } from '../core/model.ts'
+import { brief, newID, shortened, type Expense, type Lists } from '../core/model.ts'
 import { money } from '../core/money.ts'
 import { Store } from '../core/store.ts'
 import { PhoneDisk } from '../core/disk.ts'
@@ -47,6 +47,11 @@ export const settings = {
   message: setting<boolean>('messageAfterSaving', true, v => v !== false),
   /** The review of last month: 0 is off, everywhere. Else how often it opens by itself in the first days of a month. */
   review: setting<number>('monthReview', 3, oneOf(reviewCounts, 3)),
+  /** The review of the whole year: off is off everywhere, just like that of a month. They do not depend on each other. */
+  yearReview: setting<boolean>('yearReview', true, v => v !== false),
+  /** The newest month, like 2026-12, and year that were seen to the last page. Those never open by themselves again, on no phone. */
+  monthSeen: setting<string>('monthReviewSeen', '', v => /^\d{4}-\d\d$/.test(String(v)) ? String(v) : ''),
+  yearSeen: setting<number>('yearReviewSeen', 0, v => Number.isInteger(v) ? v : 0),
   notes: setting<number>('noteSuggestions', 5, oneOf(noteCounts, 5)),
   warnAt: setting<number>('warnAt', 80, oneOf(warnChoices, 80)),
   /** The order of the Overview, like "months,trend,-calendar". */
@@ -103,6 +108,16 @@ export function change(e: Expense, run: () => void) {
 }
 export function add(categoryID: string, person: string, more: Partial<Entry> = {}) { calm(300); entry.value = { id: newKey(), categoryID, person, ...more } }
 export function edit(e: Expense, origin?: Origin) { change(e, () => add(e.categoryID, e.person, { existing: e, ...(origin ? { origin } : {}) })) }
+/** The same expense once more, now. It is saved at once; the message at the top has Edit and Delete. Someone, or a category, that was removed gets nothing new. */
+export const canRepeat = (e: Expense) => { const c = store.category(e.categoryID); return !!c && !c.archived && store.belongs(c, e.person) && store.active('people').some(p => p.id === e.person) }
+export function repeat(e: Expense) {
+  change(e, () => {
+    // A quick second tap is not a second expense.
+    calm()
+    const payment = store.usable('payments', e.payment)
+    if (store.save({ id: newID(), paise: e.paise, categoryID: e.categoryID, person: e.person, payment, date: Date.now(), note: e.note }) && !settings.message.value) tell('Added again', `${money(e.paise)} for ${brief(store.name('categories', e.categoryID))}, today.`)
+  })
+}
 /** Opens History with these expenses. */
 export function showExpenses(wanted: Filter) { closeLayers(); show(wanted.person); filter.value = wanted; screen.value = 'History' }
 

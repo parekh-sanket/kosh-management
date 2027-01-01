@@ -7,7 +7,7 @@ import { Ask, IslandNotice, OpenDropdown, Sheets } from './ui/overlays.tsx'
 import { Glow } from './ui/parts.tsx'
 import { startAccount } from './online/account.ts'
 import { still } from './ui/motion.ts'
-import { startPhone } from './ui/phone.ts'
+import { awayFor, startPhone } from './ui/phone.ts'
 import { startReview } from './ui/review.ts'
 import { MonthReview } from './pages/review.tsx'
 import { hexOf } from './core/model.ts'
@@ -34,7 +34,7 @@ function App() {
   </>
 }
 
-const began = performance.now()
+const began = performance.now(), away = awayFor()
 // Should the phone not answer at all, it starts again by itself, but only once. After that there is a button to do it.
 const again = 'kosh.again', stuck = setTimeout(() => { try { if (sessionStorage.getItem(again)) return; sessionStorage.setItem(again, '1'); location.reload() } catch { /* The button is there. */ } }, 6_500)
 startPhone()
@@ -51,7 +51,11 @@ startReview()
 render(<App />, document.getElementById('app')!)
 // The app is ready, so nothing plays to its end: the picture is gone in a moment, and the app below it can already be used.
 const wait = document.getElementById('wait')
-if (wait) { wait.style.pointerEvents = 'none'; if (still()) wait.remove(); else wait.animate({ opacity: [1, 0] }, { duration: 110, easing: 'linear', fill: 'forwards' }).finished.finally(() => wait.remove()) }
-// In the activity log, to see what was slow if it ever is.
-requestAnimationFrame(() => { const page = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined, ms = Math.round; store.log('open', `Shown after ${ms(performance.now())} ms: page ${ms(page?.responseEnd ?? 0)}, app ${ms(began)}, data ${ms(read - began)}`) })
+if (wait) { wait.style.pointerEvents = 'none'; if (still() || document.hidden) wait.remove()
+  // Also when the movement never ends, because the app was left at that moment.
+  else { setTimeout(() => wait.remove(), 500); wait.animate({ opacity: [1, 0] }, { duration: 110, easing: 'linear', fill: 'forwards' }).finished.finally(() => wait.remove()) } }
+// In the activity log, to see what was slow if it ever is. An iPhone can start the app while nobody looks: then nothing is drawn until you come back.
+const page = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined, ms = Math.round, steps = `page ${ms(page?.responseEnd ?? 0)}, app ${ms(began)}, data ${ms(read - began)}${away}, screen ${innerWidth}x${innerHeight} of ${globalThis.screen.width}x${globalThis.screen.height}`
+if (document.hidden) store.log('open', `Started in the background: ${steps}`)
+else requestAnimationFrame(() => store.log('open', `Shown after ${ms(performance.now())} ms: ${steps}`))
 prepareGlow([...new Set(store.active('categories').map(hexOf))])

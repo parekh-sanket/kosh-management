@@ -65,6 +65,12 @@ export function prepareGlow(all: (number | undefined)[]) {
 export { paint as paintGlow, W as glowWidth, H as glowHeight }
 export function useGlow(hex: number | undefined) {
   const canvas = useRef<HTMLCanvasElement>(null), dark = isDark.value
-  useEffect(() => { canvas.current!.width = W; canvas.current!.height = H; canvas.current!.getContext('2d')!.putImageData(paint(hex, dark), 0, 0) }, [hex, dark])
+  useEffect(() => {
+    const draw = () => { const c = canvas.current; if (c) { c.width = W; c.height = H; c.getContext('2d')!.putImageData(paint(hex, dark), 0, 0) } }
+    // While the app is away, an iPhone can throw away what was drawn. Everything else comes back by itself, this would stay black.
+    const back = () => { if (!document.hidden) draw() }, el = canvas.current!
+    draw(); document.addEventListener('visibilitychange', back); el.addEventListener('contextrestored', back)
+    return () => { document.removeEventListener('visibilitychange', back); el.removeEventListener('contextrestored', back) }
+  }, [hex, dark])
   return canvas
 }

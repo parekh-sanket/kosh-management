@@ -24,7 +24,8 @@ await step(p, 'everyone', async () => { await p.tap('Home', 600); await p.run("i
 await step(p, 'switched off', async () => {
   const set = async (name: string) => { await p.tap('Settings', 700); await p.tap('Month review', 700); await p.tap(name, 300); await p.snap(`${S}review-${name}.png`); const t = await p.text(); await p.tap('Close', 700); return t }
   await p.run("import('/src/ui/app.ts').then(a=>a.show('me'))"); ok('Off hides how often', !/Opens by itself/.test(await set('Off'))); ok('no button on Home', !await p.run("!!document.querySelector('[data-review]')"))
-  await p.hold('Add expense', 700); await p.wait(300); ok('holding + does not open it', !await there()); if (await p.run("/Add a note/.test(document.body.innerHTML)")) await p.tap('Close', 700)
+  // In January holding + shows the year instead, which has its own switch.
+  const january = new Date().getMonth() === 0; await p.hold('Add expense', 700); await p.wait(700); ok(january ? 'holding + shows the year in January' : 'holding + does not open it', january ? /^\d{4} review$/.test(await p.run("document.querySelector('.review')?.ariaLabel??''")) : !await there()); if (january) { await p.tap('Close', 700); await p.run("import('/src/ui/app.ts').then(a=>{a.settings.yearReview.value=false})"); await p.wait(200); await p.hold('Add expense', 700); await p.wait(300); ok('and nothing when that is off too', !await there()) } if (await p.run("/Add a note/.test(document.body.innerHTML)")) await p.tap('Close', 700)
   await p.tap('Overview', 600); await p.tap('css:.scroll .row button:first-child', 900); ok('nor is it in Overview', !await p.run("!!document.querySelector('.review-button')")); await p.tap('Home', 600); await p.reload(); await p.wait(1900); ok('nor by itself, also after opening again', !await there())
   ok('On brings it back, with how often', /Opens by itself/.test(await set('On'))); ok('and its button', await p.run("!!document.querySelector('[data-review]')"))
 })

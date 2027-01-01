@@ -7,7 +7,7 @@ import { hexOf, type Expense, type Lists, type Query } from '../core/model.ts'
 import { money } from '../core/money.ts'
 import type { Row } from '../core/table.ts'
 import { useBack } from '../ui/back.ts'
-import { across, askDelete, change, clears, edit, filter, originOf, show, store, who as shownPerson } from '../ui/app.ts'
+import { across, askDelete, canRepeat, change, clears, edit, filter, originOf, repeat, show, store, who as shownPerson } from '../ui/app.ts'
 import { DayRibbon } from '../charts/charts.tsx'
 import { DateDropdown, Dropdown, menu, PersonPicker, pillStyle, PillWords } from '../ui/dropdown.tsx'
 import { useHold } from '../ui/motion.ts'
@@ -164,7 +164,7 @@ function Line({ e, last, category: showCategory, person, payment }: { e: Row; la
   const category = store.category(e.categoryID), name = category?.name ?? 'Unknown'
   // Only what the page does not already say.
   const details = [e.note && showCategory ? name : '', person ? store.name('people', e.person) : '', payment ? store.name('payments', e.payment) : ''].filter(Boolean).join(', ')
-  const actions = () => [{ name: 'Edit', sign: 'compose', run: () => edit(e) }, { name: 'Delete', sign: 'trash', red: true, run: () => remove(e) }], hold = useHold(500, el => menu(el, actions()))
+  const actions = () => [...(canRepeat(e) ? [{ name: 'Again', sign: 'again', run: () => repeat(e) }] : []), { name: 'Edit', sign: 'compose', run: () => edit(e) }, { name: 'Delete', sign: 'trash', red: true, run: () => remove(e) }], hold = useHold(500, el => menu(el, actions()))
   return <Swipe id={e.id} actions={actions}><Button class="row" style={{ width: '100%', gap: 12, padding: '0 16px 0 12px', height: 64 }} {...hold} onClick={(ev: MouseEvent) => edit(e, originOf(ev.currentTarget as Element, surface(hexOf(category)), 20))}>
     <CategoryIcon category={category} size={42} />
     <span class="col grow" style={{ gap: 3 }}><span class="b one">{e.note || name}</span>{details && <span class="small m one">{details}</span>}</span>

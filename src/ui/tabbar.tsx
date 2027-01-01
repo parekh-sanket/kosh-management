@@ -5,8 +5,7 @@ import { budgetsFor, sharedWarnings, warning } from '../core/insights.ts'
 import { add, addFor, boxOf, clears, filter, isAll, originOf, screen, settings, someone, store, tell, twice, who, type Screen } from './app.ts'
 import { AppIcon, Button, cx, Sign, useSlider } from './parts.tsx'
 import { useHold } from './motion.ts'
-import { hasReview } from '../core/review.ts'
-import { lastMonth, openReview } from './review.ts'
+import { holdReview } from './review.ts'
 import { see } from './theme.ts'
 
 const tabs: [Screen, string][] = [['Home', 'home'], ['Overview', 'overview'], ['Budgets', 'budget'], ['History', 'history']]
@@ -36,7 +35,7 @@ export function TabBar() {
 
 /** The one action. Holding it shows the review of last month. */
 export function AddButton() {
-  const held = useHold(550, el => { const month = lastMonth(); if (settings.review.value > 0 && hasReview(store, month, who())) openReview(month, boxOf(el)) })
+  const held = useHold(550, el => holdReview(boxOf(el)))
   return <Button label="Add expense" {...held} class={cx('plus circle on')} style={{ width: 60, height: 60, flex: 'none', boxShadow: '0 4px 10px rgb(0 0 0 / .18)' }} onClick={(e: MouseEvent) => {
       if (isAll()) { addFor(); return }
       const person = someone(), category = store.quickCategory(person)

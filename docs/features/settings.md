@@ -8,7 +8,7 @@ Everything you can arrange, each on its own page.
 
 ## The rules
 
-- Appearance (Light, Dark, Auto), animations, vibration, the pop-up after saving, Home screen, Overview screen, note suggestions, and when to warn.
+- Appearance (Light, Dark, Auto), animations, vibration, the pop-up after saving, Month review, Year review, Home screen, Overview screen, note suggestions, and when to warn.
 - People, ways to pay and categories: add, rename, move, remove. Removing one keeps its old expenses.
 - There is always at least one person and one way to pay.
 - A name can have 24 letters. Longer ones from before stay as they are, and end in three dots where there is no room.

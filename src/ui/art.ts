@@ -164,6 +164,7 @@ export const signs: Record<string, string> = {
   arrowup: 'M 12 20 L 12 4.5 M 5.5 11 L 12 4.5 L 18.5 11',
   arrowdown: 'M 12 4 L 12 19.5 M 5.5 13 L 12 19.5 L 18.5 13',
   again: 'M 5 5 L 5 10 L 10 10 M 5.3 9.6 C 9.5 2.5 20 5.5 20 12.8 C 20 20.6 9 22.5 5 15.8',
+  play: 'M 8 5 L 18.5 12 L 8 19 Z',
   updown: 'M 8 20 L 8 4 M 4 8 L 8 4 L 12 8 M 16 4 L 16 20 M 12 16 L 16 20 L 20 16',
   alert: 'M 12 4 L 12 14 M 12 19 L 12 19.2',
   sliders: 'M 4 6.5 L 20 6.5 M 4 12 L 20 12 M 4 17.5 L 20 17.5 M 8 4.5 L 8 8.5 M 15.5 10 L 15.5 14 M 10 15.5 L 10 19.5',

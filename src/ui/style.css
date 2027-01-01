@@ -237,6 +237,9 @@ svg { display: block; flex: none; }
 .review-light { position: absolute; inset: 0; z-index: -1; border-radius: inherit; transition: opacity .6s; pointer-events: none; }
 .review-close { position: absolute; left: 50%; top: -22px; margin-left: -22px; width: 44px; height: 44px; z-index: 2; background: light-dark(#fff, #2c2c31); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .2)), 0 6px 16px rgb(0 0 0 / .3); }
 .review-add { position: absolute; right: 16px; bottom: calc(8px + var(--bottom)); }
+/* Whose review it is. Long rows are swiped, and end softly at the edge of the pop-up. */
+.review-people { flex: none; min-width: 0; padding: 12px 20px 0; }
+.review-people > * { margin: -1px -19px !important; padding: 1px 19px !important; -webkit-mask-image: linear-gradient(90deg, transparent, #000 19px calc(100% - 19px), transparent); mask-image: linear-gradient(90deg, transparent, #000 19px calc(100% - 19px), transparent); }
 .review-page { position: absolute; inset: 0; align-items: center; padding: 6px 20px 0; animation: page-in calc(.4s * var(--span)) var(--smooth); }
 .review-foot { flex: none; min-height: 84px; padding: 10px 20px 20px; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
 .review .stage { flex: 1; min-height: 0; width: 100%; margin-bottom: 14px; display: grid; place-content: center; place-items: center; container-type: size; }
@@ -303,6 +306,12 @@ svg { display: block; flex: none; }
 .review .wave-out { width: 116px; height: 116px; border: 2px solid; opacity: 0; animation: wave-out calc(2.4s * var(--pace)) ease-out calc((1.2s + var(--at, 0s) * .6) * var(--pace)) infinite; }
 @keyframes wave-out { from { transform: scale(.7); opacity: .7; } to { transform: scale(2.05); opacity: 0; } }
 .review.held *, .review.held *::before { animation-play-state: paused !important; }
+/* A year: a tube for each month. */
+.review .tubes { display: grid; grid-template-columns: repeat(12, 18px); gap: 6.8px; }
+.review .tube { position: relative; width: 18px; height: 196px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.review .tube > i { position: absolute; inset: 0; border-radius: inherit; transform: translateY(var(--full)); animation: tube calc(.7s * var(--span)) var(--smooth) calc(var(--at, 0s) * var(--pace)) both; }
+@keyframes tube { from { transform: translateY(101%); } }
+.review .date.peak { box-shadow: 0 0 0 2px var(--ink); }
 /* The way to it on Home: a ring of light goes around. */
 .review-button { position: relative; width: 44px; height: 44px; background: var(--glass); }
 .review-button::before { content: ''; position: absolute; inset: 0; border-radius: 50%; padding: 2px; background: conic-gradient(light-dark(#a695ff, #a695ff), light-dark(#f7a3dc, #f7a3dc), light-dark(#74d3ff, #74d3ff), light-dark(#a695ff, #a695ff)); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: around calc(5s * var(--pace)) linear infinite; }

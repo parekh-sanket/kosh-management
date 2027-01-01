@@ -23,7 +23,10 @@ await p.tap('New budget', 1000); for (const k of '30000') await p.tap(k, 80); aw
 await p.tap('Home', 700); await app('a.show(undefined)'); await shot('all'); await app("a.show('me')")
 await open('&review'); await p.wait(600)
 for (const [i, name] of ['total', 'top', 'change'].entries()) { if (i) await p.key('ArrowRight'); await shot(`review-${name}`, 2300) }
-await p.key('Escape'); await app("a.settings.appearance.value='Light'"); await open(); await shot('home-light')
+// A year needs more months than the other pictures.
+await p.go(`${U}?demo=30&review=year`); await p.run("(()=>{const s=document.createElement('style');s.textContent='html,.desk body{background:transparent!important}.desk #app{box-shadow:0 0 0 10px #000,0 0 0 11px #333!important}';document.head.append(s)})()"); await p.wait(2600); await p.key('ArrowRight'); await shot('year-months', 2300)
+await open(); await p.tap('History', 1200); await p.drag({ x: 380, y: 480 }, -215, 0, { last: 600 }); await shot('again')
+await app("a.settings.appearance.value='Light'"); await open(); await shot('home-light')
 
 // The large picture on top of the README.
 await p.send('Page.removeScriptToEvaluateOnNewDocument', { identifier })
@@ -36,8 +39,8 @@ main{display:flex;justify-content:center;gap:22px;margin-top:40px}figure{width:2
 await p.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 870, deviceScaleFactor: 1.5, mobile: false }); await p.send('Page.navigate', { url: 'about:blank' }); await p.wait(300)
 await p.run(`document.write(${JSON.stringify(page)});document.close()`); await p.wait(1200); await p.snap(`${to}showcase.png`); console.log('showcase')
 // What is new, for the README. The same look as the large picture.
-const news = [['add-category', 'Add a category on the spot', 'What you typed stays'], ['start-day', 'Budgets from any day', 'The 5th, or the day your salary comes'], ['new-budget', 'Starts again by itself', 'On that day of every month']]
-const newsPage = page.replace(/<header>.*<\/main>/s, `<main>${news.map(([f, t, s]) => `<figure><img src="${picture(`${to}${f}.png`)}"><b>${t}</b><span>${s}</span></figure>`).join('')}</main>`).replace('width:1600px;height:870px', 'width:1240px;height:740px').replace('gap:22px;margin-top:40px', 'gap:80px;margin-top:36px')
+const news = [['year-months', 'Your year', 'The whole year as a short story'], ['again', 'The same again', 'Swipe, and it is added today'], ['add-category', 'Add a category on the spot', 'What you typed stays'], ['start-day', 'Budgets from any day', 'The 5th, or the day your salary comes']]
+const newsPage = page.replace(/<header>.*<\/main>/s, `<main>${news.map(([f, t, s]) => `<figure><img src="${picture(`${to}${f}.png`)}"><b>${t}</b><span>${s}</span></figure>`).join('')}</main>`).replace('width:1600px;height:870px', 'width:1240px;height:740px').replace('gap:22px;margin-top:40px', 'gap:30px;margin-top:36px')
 await p.send('Emulation.setDeviceMetricsOverride', { width: 1240, height: 740, deviceScaleFactor: 1.5, mobile: false }); await p.send('Page.navigate', { url: 'about:blank' }); await p.wait(300)
 await p.run(`document.write(${JSON.stringify(newsPage)});document.close()`); await p.wait(1200); await p.snap(`${to}new.png`); console.log('new')
 // Other phones: a small one, a usual Android, and one that is folded open.

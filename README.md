@@ -14,6 +14,8 @@
 - **A new category on the spot.** Add one while you add an expense, without losing what you typed.
 - **Budgets that show themselves.** Every budget is a glass that empties as you spend. You are warned before it is over.
 - **Last month as a story.** In the first days of a month, a short animated review: where it went, what changed, what went well. You can switch it off.
+- **Your year too.** Once in January: the total, the costliest month, and what changed. It has its own switch.
+- **The same again.** Swipe an old expense and tap **Again** to add it today.
 - **A month from any day.** Start a budget on the 5th, or the day your salary comes, and it starts again on that day of every month.
 - **"Can I buy it?"** Type a price before you buy, and it tells you whether your budget allows it.
 - **Clear charts.** Where the money went, month by month, day by day, and what cost more than usual.
@@ -26,8 +28,11 @@
 
 ## New
 
-<p align="center"><img src="docs/photos/new.png" alt="Adding a category while adding an expense, choosing the day a budget starts, and a budget that starts again on the 5th"></p>
+<p align="center"><img src="docs/photos/new.png" alt="The year review with a tube for each month, adding an old expense again, adding a category while adding an expense, and choosing the day a budget starts"></p>
 
+- **Everyone in the reviews.** One tap shows the month or year of someone else, or of everyone together. [More](docs/features/month-review.md)
+- **Your whole year as a story.** Once in January, with its own switch. [More](docs/features/year-review.md)
+- **Again.** Swipe an old expense and add it with today's date. [More](docs/features/history.md)
 - **Add a category while you add an expense.** It is chosen straight away, and the amount and note stay. [More](docs/features/add-an-expense.md)
 - **Budgets from any day.** From the 5th, a budget counts from the 5th to the 4th, and starts again by itself. [More](docs/features/budgets.md)
 - **iPhone and Android, every size.** [More](docs/features/phones.md)

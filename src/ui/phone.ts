@@ -1,3 +1,4 @@
+import { within } from '../core/disk.ts'
 import { follow } from '../core/filter.ts'
 import { sameDay } from '../core/dates.ts'
 import { closeLayer, closePanel, covered, demo, filter, iPhone, layers, panel, question, room, root, settings, space, store, touch, wide } from './app.ts'
@@ -9,7 +10,35 @@ import { keepNew } from './updates.ts'
 
 // Everything between the app and the phone it runs on: its size, its keyboard, light or dark, and coming and going.
 
+const left = 'kosh.left'
+/** For the activity log: how long ago the app was left before this start, so it shows whether an iPhone had closed it meanwhile. */
+export function awayFor() { try { const at = Number(localStorage.getItem(left)); return at ? `, left ${Math.round((Date.now() - at) / 60_000)} min ago` : '' } catch { return '' } }
+/** After coming back: does the phone draw again? When it does not for 3 seconds, while the app itself works, the app starts again, and not more
+    than once in 10 minutes. Counted in steps, so that time in which everything stood still does not count. */
+function watchReturn() {
+  // An iPhone also starts the app by itself while nobody looks. Coming back to that is the first time anything is drawn.
+  let gone = document.hidden ? Date.now() : 0, turn = 0
+  const look = () => {
+    const mine = ++turn, now = Date.now()
+    if (document.hidden) { gone = now; try { localStorage.setItem(left, String(now)) } catch { /* Only for the log. */ } return }
+    const away = gone ? now - gone : 0, began = performance.now()
+    let drawn = false, steps = 0
+    requestAnimationFrame(() => requestAnimationFrame(() => { drawn = true; if (!away) return; const ms = Math.round(performance.now() - began); if (mine === turn && (away > 60_000 || ms > 500)) store.log('open', `Back after ${Math.round(away / 60_000)} min, drawn after ${ms} ms`) }))
+    const check = () => {
+      if (drawn || mine !== turn) return
+      if (++steps < 6) { setTimeout(check, 500); return }
+      try { if (now - Number(sessionStorage.getItem('kosh.redrawn')) < 600_000) return; sessionStorage.setItem('kosh.redrawn', String(now)) } catch { return }
+      store.log('problem', `Nothing drawn for 3 seconds ${away ? `after ${Math.round(away / 60_000)} min away` : 'after opening'}: started again`)
+      void within(2000, store.settled()).catch(() => {}).then(() => location.reload())
+    }
+    setTimeout(check, 500)
+  }
+  document.addEventListener('visibilitychange', look)
+  if (!document.hidden) look()
+}
+
 export function startPhone() {
+  watchReturn()
   const page = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)'), bar = document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!
   const look = () => {
     const chosen = settings.appearance.value, on = chosen === 'Auto' ? dark.matches : chosen === 'Dark'

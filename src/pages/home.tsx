@@ -1,6 +1,6 @@
 import { useEnter, useLanded } from '../ui/flow.ts'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { addMonths, dayOf, dayRange, monthName, monthRange, shortMonthName } from '../core/dates.ts'
+import { addMonths, dayOf, dayRange, monthName, monthRange, shortMonthName, wideMonth, year } from '../core/dates.ts'
 import { newFilter } from '../core/filter.ts'
 import { cardBudget, comparison, overallBudget, spentOf, togetherID } from '../core/insights.ts'
 import { hexOf, type Category } from '../core/model.ts'
@@ -8,12 +8,12 @@ import { daysOf, limitNote } from '../core/plan.ts'
 import { money, shortMoney, whole } from '../core/money.ts'
 import { account, status } from '../online/account.ts'
 import { across, add, room, wide, addFor, boxOf, cardsPerRow, demo, homeTops, isAll, originOf, present, screen, settings, show, showExpenses, someone, store, suggestedCounts, type Origin } from '../ui/app.ts'
-import { PersonPicker } from '../ui/dropdown.tsx'
+import { menu, PersonPicker } from '../ui/dropdown.tsx'
 import { CardBudgetNote, Pour } from '../ui/liquid.tsx'
 import { useHold } from '../ui/motion.ts'
 import { useReorder } from '../ui/move.tsx'
 import { Amount, AppIcon, Button, CategoryIcon, cx, fit, Glow, hexOfChoice, IconTile, Pill, Segments, SheetBar, Sign } from '../ui/parts.tsx'
-import { lastMonth, openReview, reviewName, reviewOnHome } from '../ui/review.ts'
+import { lastMonth, lastYear, openReview, openYear, reviewName, reviewOnHome, yearName, yearOnHome } from '../ui/review.ts'
 import { colour, ink, see, surface } from '../ui/theme.ts'
 import { TopBar } from '../ui/topbar.tsx'
 import { AddCategory, CategoryEditor } from './category.tsx'
@@ -228,10 +228,11 @@ export function Home() {
   </div>
 }
 
-/** In the first days of a month: last month as a short story. */
+/** In the first days of a month: last month as a short story. In January also the year; there is one button, and it asks which. */
 function ReviewButton() {
-  const month = lastMonth()
-  return <span class="grow">{reviewOnHome() && <Button label={reviewName(month)} data-review class="review-button circle" onClick={(e: MouseEvent) => openReview(month, boxOf(e.currentTarget as Element))}><AppIcon name="review" size={22} glow={colour(0xC5B4FF)} /></Button>}</span>
+  const month = lastMonth(), at = lastYear(), one = reviewOnHome(), all = yearOnHome()
+  const open = (el: Element) => { const box = boxOf(el); if (one && all) menu(el, [{ name: String(year(at)), sign: 'play', run: () => openYear(at, box) }, { name: wideMonth(month), sign: 'play', run: () => openReview(month, box) }]); else if (all) openYear(at, box); else openReview(month, box) }
+  return <span class="grow">{(one || all) && <Button label={one && all ? 'Reviews' : all ? yearName(at) : reviewName(month)} data-review class="review-button circle" onClick={(e: MouseEvent) => open(e.currentTarget as Element)}><AppIcon name="review" size={22} glow={colour(0xC5B4FF)} /></Button>}</span>
 }
 
 // MARK: How Home looks

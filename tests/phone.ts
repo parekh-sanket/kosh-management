@@ -6,6 +6,9 @@ import { join } from 'node:path'
 const browser = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find(p => p && existsSync(p))
 const wait = (ms: number) => new Promise(ok => setTimeout(ok, ms))
 
+const shift = process.env.CLOCK ? new Date(process.env.CLOCK).getTime() - Date.now() : 0
+if (shift) { const real = Date; globalThis.Date = class extends real { constructor(...a: any[]) { super(...(a.length ? a : [real.now() + shift]) as [number]) } static override now() { return real.now() + shift } } as DateConstructor }
+
 /** Chrome without a window, pretending to be a phone the size of an iPhone 15 Pro, with real touches. It never shows up on the screen.
     Otherwise it is an Android. `iPhone` also makes the app take it for an iPhone. */
 export async function openPhone(url: string, { width = 393, height = 852, touch = true, top = 59, bottom = 34, scale = 2, iPhone = false } = {}) {
@@ -28,6 +31,8 @@ export async function openPhone(url: string, { width = 393, height = 852, touch 
   for (const part of ['Page', 'Runtime', 'Log', 'Network']) await send(`${part}.enable`)
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: touch })
   if (touch) { await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom, left: 0, right: 0 } }) }
+  // CLOCK=2026-12-31T12:00 does as if it were that day, in the page and in the test itself. Some tests need a month with more than a day in it.
+  if (shift) await send('Page.addScriptToEvaluateOnNewDocument', { source: `{const real=Date,by=${shift};globalThis.Date=class extends real{constructor(...a){super(...(a.length?a:[real.now()+by]))}static now(){return real.now()+by}}}` })
   // Chrome's own window for installing would stop the page for good.
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "addEventListener('beforeinstallprompt',e=>{if(e.isTrusted){e.stopImmediatePropagation();e.preventDefault()}},true)" })
   if (iPhone) await send('Page.addScriptToEvaluateOnNewDocument', { source: "Object.defineProperty(Navigator.prototype,'standalone',{get:()=>true})" })

@@ -3,27 +3,29 @@ import type { ComponentChildren, RefObject, VNode } from 'preact'
 import { flushSync } from 'preact/compat'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { backupText, readBackup, spreadsheet } from '../core/backup.ts'
-import { dayMonth } from '../core/dates.ts'
+import { dayMonth, sameYear, year } from '../core/dates.ts'
+import { yearsOf } from '../core/review.ts'
 import { newFilter } from '../core/filter.ts'
 import { localDay } from '../core/store.ts'
 import { brief, choiceIcon, listed, meID, newID, nouns, paymentIcons, peopleIcons, type Category, type Choice } from '../core/model.ts'
 import { account, getReady, signIn, signOut, status, syncNow, unsafe } from '../online/account.ts'
 import { useBack } from '../ui/back.ts'
 import { canInstall, install } from '../ui/install.ts'
-import { calm, confirm, demo, filter, iPhone, noteCounts, present, question, reviewCounts, settings, speeds, store, tell, touch, warnChoices, root } from '../ui/app.ts'
-import { moves, place, still } from '../ui/motion.ts'
+import { calm, confirm, demo, filter, iPhone, isAll, noteCounts, present, question, reviewCounts, settings, someone, speeds, store, tell, touch, warnChoices, who, root } from '../ui/app.ts'
+import { moves, pause, place, still } from '../ui/motion.ts'
 import { Pour } from '../ui/liquid.tsx'
 import { safeTop } from '../ui/overlays.tsx'
 import { colour } from '../ui/theme.ts'
 import { ReorderList, Swipe } from '../ui/move.tsx'
 import { BottomBar, Button, CategoryIcon, Chevron, ChoiceIcon, cx, EditorPage, Glow, hexOfChoice, IconGrid, IconTile, MainButton, NameField, nextHex, Pill, RemoveButton, Scroll, SheetBar, Sign, Tick } from '../ui/parts.tsx'
+import { openYear, yearName } from '../ui/review.ts'
 import { fresh, internet, look, site, update } from '../ui/updates.ts'
 import { arrange, sweep } from '../ui/sweep.ts'
 import { layoutText, readLayout, sectionHint, sectionTitle, type Section } from '../ui/sections.ts'
 import { AddCategory, CategoryEditor } from './category.tsx'
 import { HomeLayoutOptions, HomeTopOptions } from './home.tsx'
 
-type Page = 'appearance' | 'speed' | 'vibration' | 'message' | 'review' | 'notes' | 'warnings' | 'home' | 'overview' | 'categories' | 'people' | 'payments' | 'account' | 'backup' | 'connection'
+type Page = 'appearance' | 'speed' | 'vibration' | 'message' | 'review' | 'year' | 'notes' | 'warnings' | 'home' | 'overview' | 'categories' | 'people' | 'payments' | 'account' | 'backup' | 'connection'
 interface PageProps { back: () => void; close: () => void }
 const warning = (percent: number) => percent ? `When ${percent}% is spent` : 'Only when it is over'
 const Info = ({ children, side = 6 }: { children: ComponentChildren; side?: number }) => <span class="small m" style={{ display: 'block', padding: `4px ${side}px 12px` }}>{children}</span>
@@ -101,6 +103,7 @@ function Menu({ open, close, at }: { open: (page: Page) => void; close: () => vo
       ...(iPhone || 'vibrate' in navigator && touch ? [row('vibration', 'vibration', 0xFFC2A0, 'Vibration', settings.vibration.value ? 'On' : 'Off')] : []),
       row('message', 'phone', 0x9EE4E2, 'Pop-up after saving', settings.message.value ? 'On' : 'Off'),
       row('review', 'review', 0xC5B4FF, 'Month review', settings.review.value ? `On, ${reviewTimes(settings.review.value).toLowerCase()}` : 'Off'),
+      row('year', 'calendar', 0xFFB0D2, 'Year review', settings.yearReview.value ? 'On' : 'Off'),
       row('home', 'squares', 0xA9CFFF, 'Home screen', `${settings.homeTop.value} on top, ${settings.perRow.value} in a row, ${suggested ? `${suggested} suggested` : 'no suggestions'}`),
       row('overview', 'overview', 0xA6EBC3, 'Overview screen', `${parts.filter(p => !p.hidden).length} of ${parts.length} sections shown`),
       row('notes', 'note', 0x9EE4E2, 'Note suggestions', notes ? `${notes} while adding` : 'Off')]} />
@@ -122,6 +125,7 @@ function Content({ page, back, close }: { page: Page } & PageProps) {
     case 'vibration': return <Choose title="Vibration" info={iPhone ? 'A light tick for every number you type. Your iPhone decides: System Haptics must be on in its Sounds & Haptics settings, and some iOS versions do not allow it.' : 'A light tick for every number you type. Your phone decides: on silent, or with its own touch vibration off, it can stay still.'} options={['On', 'Off'] as const} value={settings.vibration.value ? 'On' : 'Off'} onPick={v => { settings.vibration.value = v === 'On' }} {...both} />
     case 'message': return <Choose title="Pop-up after saving" info={`After you save an expense, it grows out of the ${safeTop.value >= 51 ? 'camera' : 'top'} on every page, with Edit and Delete. It gets small and goes away by itself. Swipe it up to make it small at once, and once more to send it away. When it is off, the expense is saved just the same, but you see budgets that are nearly used up only on Home and on the Budgets page.`} options={['On', 'Off'] as const} value={settings.message.value ? 'On' : 'Off'} onPick={v => { settings.message.value = v === 'On' }} {...both} />
     case 'review': return <ReviewSettings {...both} />
+    case 'year': return <YearSettings {...both} />
     case 'notes': return <Choose title="Note suggestions" info="On the page where you add an expense: notes you used before in that category, above the note. Tap one instead of typing it again." options={noteCounts} name={v => v ? `${v} notes` : 'Off'} value={settings.notes.value} onPick={v => { settings.notes.value = v }} {...both} />
     case 'warnings': return <Choose title="Warn me" info={`When a budget counts as nearly used up. You see it on the Budgets page and on Home${settings.message.value ? ', and in the pop-up after saving' : ''}.`} options={warnChoices} name={warning} value={settings.warnAt.value} onPick={v => { settings.warnAt.value = v }} {...both} />
     case 'home': return <Scroll top={<SheetBar title="Home screen" {...both} />}><div class="col" style={{ padding: '8px 16px calc(16px + var(--bottom))' }}>
@@ -137,7 +141,7 @@ function Content({ page, back, close }: { page: Page } & PageProps) {
   }
 }
 
-const reviewTimes = (v: number) => v === 1 ? 'Once' : v === 99 ? 'Every time' : `${v} times`
+const reviewTimes = (v: number) => v === 1 ? 'Once' : v === 99 ? 'Until seen' : `${v} times`
 const speedName = (v: number) => ({ 0: 'Off', .6: 'Fast', 1: 'Normal', 1.5: 'Slow', 2: 'Very slow' })[v] ?? 'Normal'
 /** Shows the chosen speed: it plays again with every choice. */
 const SpeedSample = () => <div class="glass card" style={{ height: 132, marginBottom: 8, animation: 'grow calc(.35s * var(--span)) var(--snappy)' }} aria-hidden="true"><Pour h={132} level={.55} color={colour(0xA9CFFF)} calm={5} pour="" /></div>
@@ -157,7 +161,18 @@ function ReviewSettings({ back, close }: PageProps) {
     <Group inset={20} rows={[row('On', on, () => { settings.review.value = last.current }), row('Off', !on, () => { settings.review.value = 0 })]} />
     <span class="small m" style={{ padding: '0 20px 10px' }}>{on ? 'Last month as a short animated story. Hold the + to see it on any day, or open a past month in Overview.' : 'It never opens, and its buttons on Home and in Overview are gone. Your expenses stay as they are.'}</span>
     {on && <div class="col fade" style={{ gap: 10 }}><Group title="Opens by itself" inset={20} rows={reviewCounts.filter(v => v).map(v => row(reviewTimes(v), v === times, () => { settings.review.value = v }))} />
-      <span class="small m" style={{ padding: '0 20px' }}>When you open Kosh from the 1st to the 5th. It comes back after an hour or later. The + stays there, so you can always add an expense first.</span></div>}
+      <span class="small m" style={{ padding: '0 20px' }}>When you open Kosh from the 1st to the 5th. It comes back after an hour or later. Once you have seen its last page, it does not come again. The + stays there, so you can always add an expense first.</span></div>}
+  </div></Scroll>
+}
+/** On or off, and the years there are to look back at. */
+function YearSettings({ back, close }: PageProps) {
+  const on = settings.yearReview.value, now = Date.now(), years = yearsOf(store, who(), now)
+  const row = (name: string, chosen: boolean, pick: () => void) => <Button key={name} aria-pressed={chosen} class="row" style={{ width: '100%', padding: '0 20px', minHeight: 56 }} onClick={pick}><span class={cx('grow', chosen && 'b')}>{name}</span>{chosen && <Tick size={17} />}</Button>
+  return <Scroll top={<SheetBar title="Year review" back={back} close={close} />}><div class="col" style={{ gap: 10, padding: '8px 16px calc(16px + var(--bottom))' }}>
+    <Group inset={20} rows={[row('On', on, () => { settings.yearReview.value = true }), row('Off', !on, () => { settings.yearReview.value = false })]} />
+    <span class="small m" style={{ padding: '0 20px 10px' }}>{on ? 'The whole year as a short animated story. It opens by itself once in January. The review of December comes later that day, if Month review is on.' : 'It never opens, and its button on Home is gone. Month review stays as you set it.'}</span>
+    {on && years.length > 0 && <div class="col fade" style={{ gap: 10 }}><Group title="Look back" inset={20} rows={years.map(at => <Button key={at} label={yearName(at)} class="row" style={{ width: '100%', padding: '0 20px', minHeight: 56 }} onClick={() => { close(); setTimeout(() => openYear(at), pause(300)) }}><span class="grow">{year(at)}{sameYear(at, now) && <span class="m">, so far</span>}</span><Sign name="right" size={13} /></Button>)} />
+      <span class="small m" style={{ padding: '0 20px' }}>{store.active('people').length > 1 ? `It starts with ${isAll() ? 'everyone together' : brief(store.name('people', who() ?? someone()))}. Inside it you can choose someone else.` : 'Every year with expenses.'}</span></div>}
   </div></Scroll>
 }
 const Handle = () => <span class="m" style={{ opacity: .6 }}><Sign name="lines" size={16} weight={1.4} /></span>

@@ -94,7 +94,7 @@ Something small is a new `step` in the test that the page of its feature names. 
 ### Useful
 
 - **Ask the store** from a test: `await p.run("import('/src/ui/app.ts').then(a => a.store.spentOn({}))")`.
-- **Another day:** set the clock before the page loads, as `day` in `tests/screens/review-days.ts`.
+- **Another day:** set the clock before the page loads, as `day` in `tests/screens/review-days.ts`. Or start a whole test on another day with `CLOCK=2026-12-31T12:00` in front of it.
 - **No internet:** `p.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 })`.
 - **Another phone:** `openPhone(url, { width: 360, height: 732, top: 0, bottom: 0 })`. It is an Android, unless you add `iPhone: true`. `node tests/screens/devices.ts S25` tries every page on the phones with that name in `tests/devices.ts`.
 - **Someone's first month:** no months before this one, as in `tests/screens/first.ts`. Do not only try with a lot of expenses.

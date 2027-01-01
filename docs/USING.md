@@ -81,7 +81,7 @@ Tap a budget to change or delete it.
 <img src="photos/history.png" width="240" align="right" alt="History">
 
 - Every expense, day by day, with the total of each day.
-- Tap an expense to change it, or **swipe it to the left** to edit or delete it.
+- Tap an expense to change it, or **swipe it to the left** to edit or delete it, or to add it **again** with today's date. Good for chai, petrol or an auto.
 - Tap the month to choose a year, all time, or your own dates.
 - Tap a category, the card sign (how it was paid) or the search sign to find something. **Tap a chosen filter twice** to remove it.
 
@@ -135,7 +135,13 @@ Your expenses are on your phone. **Deleting the app deletes them**, so do one of
 
 ## Last month in pictures
 
-From the 1st to the 5th Kosh opens with a short animated review of last month. In a hurry? Tap **+** and add your expense, it comes back later. How often is up to you, in **Settings, Month review**. There you can also switch it off. Hold **+** to see it on any day.
+From the 1st to the 5th Kosh opens with a short animated review of last month. In a hurry? Tap **+** and add your expense, it comes back later. Once you have seen its last page, it does not come again. The names at its top show the month of someone else, or of everyone. How often is up to you, in **Settings, Month review**. There you can also switch it off. Hold **+** to see it on any day.
+
+## A whole year in pictures
+
+In January Kosh opens once with your year: what you spent, the costliest month and day, where most of it went, and what changed. Last month comes later that day, never right after it. Until the 5th the button on Home asks which one you want.
+
+Switch it on or off in **Settings, Year review**. That does not change Month review, so you can have only one of them. There you can also look back at every year, and at this one so far.
 
 ## Common questions
 

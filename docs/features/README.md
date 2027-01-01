@@ -12,6 +12,7 @@ One page for each feature: what it does, its rules, where the code is, which tes
 | [Categories and icons](categories.md) | Your own, with colours and icons |
 | [Overview](overview.md) | One month in charts |
 | [Month review](month-review.md) | Last month as a short animated story |
+| [Year review](year-review.md) | A whole year as a story, once in January |
 | [Analysis](analysis.md) | Comparing months |
 | [Budgets](budgets.md) | Limits, also over time, and warnings |
 | [Can I buy it?](can-i-buy-it.md) | A price against your budget |
