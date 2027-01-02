@@ -1,0 +1,7 @@
+name: Film
+options: { bundleIdPrefix: test.kosh, deploymentTarget: { iOS: "18.0" } }
+targets:
+  Host: { type: application, platform: iOS, sources: [App], settings: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: NO } }
+  Film: { type: bundle.ui-testing, platform: iOS, sources: [Tests], dependencies: [{ target: Host }], settings: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: NO, TEST_TARGET_NAME: Host, SWIFT_VERSION: "5" } }
+schemes:
+  Film: { build: { targets: { Host: all, Film: [test] } }, test: { targets: [Film] } }
